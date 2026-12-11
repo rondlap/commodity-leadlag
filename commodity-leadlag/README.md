@@ -1,0 +1,112 @@
+# Commodity Lead-Lag Diagnostic Platform
+
+An interactive research tool that tests which commodity price movements lead the returns of U.S. sector ETFs, how long the lags are, and whether the relationships hold up over time and across market conditions.
+
+## Run it
+
+**Mac:** double-click `Start Platform.command`. The first run creates a private Python environment, installs the packages, downloads the data, runs the full scan and the self-test, then opens the app at http://localhost:8501. Later runs open the app directly.
+
+**Any system:**
+
+```
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt   # Windows: .venv\Scripts\python
+.venv/bin/python -m leadlag.build                     # download data + run the scan
+.venv/bin/python -m leadlag.selftest                  # optional checks
+.venv/bin/python -m streamlit run app.py
+```
+
+Always call tools as `.venv/bin/python -m ...`. The environment's own launcher scripts (`.venv/bin/pip`, `.venv/bin/streamlit`)
+record the folder they were created in and stop working if the project folder is moved; `python -m` keeps working.
+
+If FRED blocks automated downloads, save each FRED series as a CSV in `data/manual/<SERIES_ID>.csv` (set the start date to
+1998-01-01 before downloading; FRED's default is the last five years). The build uses those files instead of the network.
+
+`python -m leadlag.build --demo` builds a simulated database for offline use. `--scan` re-runs the analysis on the existing data.
+
+## The lead-lag model
+
+The platform's four diagnostic methods are joined by one fully specified statistical model of who moves first
+(`leadlag/model.py`; full specification in [docs/MODEL.md](docs/MODEL.md)). For a candidate leader x and follower y it estimates a
+two-equation VARX system with GARCH(1,1) volatility, and reports:
+
+- lag order selection (AIC, BIC, HQ) and both equations with robust standard errors
+- Granger tests in both directions (classical, Newey-West robust, and volatility-weighted)
+- the Geweke split of the total link into x-leads, y-leads and same-period shares
+- impulse responses (total and "pure lead") with wild-bootstrap confidence bands
+- a posterior probability that a lead exists, and a posterior distribution over the lag
+- a volatility-lead test (GARCH-X), a Kalman-filtered time-varying lead, and a break test
+- an out-of-sample forecast test, residual diagnostics, a next-period forecast, and a five-check verdict
+
+```
+.venv/bin/python -m leadlag.detector pair WTI XLE                       # full report for one pair
+.venv/bin/python -m leadlag.detector pair COPPER XLB --freq W --target excess --out reports
+.venv/bin/python -m leadlag.detector csv my_prices.csv --x A --y B      # your own data
+.venv/bin/python -m leadlag.detector network                            # who leads whom, all series
+.venv/bin/python -m leadlag.build --model                               # refit the model to every pair
+```
+
+From Python:
+
+```python
+from leadlag import model as M
+res = M.fit(x_returns, y_returns, controls, M.ModelSpec(max_lag=10, n_boot=500))
+print(res.summary())      # the full report
+res.row()                 # one flat record
+res.irf["xy"]["pure"]     # impulse response of y to x-specific news
+```
+
+In the app, the **Relationship map** section draws all commodities and sectors as an animated network (floating map, flow diagram, bubble grid) with size showing strength, and the **Lead-lag model** section shows the same model for one pair, all pairs, the network, or an uploaded CSV.
+
+## What is inside
+
+| Path | Purpose |
+|---|---|
+| `app.py` | The Streamlit application (nine sections) |
+| `leadlag/config.py` | The research universe: tickers, hypotheses, settings |
+| `leadlag/data.py` | Download, cleaning, trading-calendar alignment, roll flags, SQLite storage |
+| `leadlag/stats.py` | Cross-correlation, Granger causality, lagged regression, rolling correlation, walk-forward forecast, multiple-testing corrections, stationarity |
+| `leadlag/regimes.py` | Market-regime definitions and regime comparison |
+| `leadlag/events.py` | Scheduled-report calendars and event-response estimates |
+| `leadlag/synthetic.py` | Planted-lag validation of the four methods |
+| `leadlag/pipeline.py` | Runs everything on every pair and grades the results |
+| `leadlag/model.py` | The lead-lag model: VARX estimation, Granger and Geweke measures, impulse responses, lag posterior, verdict, report |
+| `leadlag/garch.py` | GARCH(1,1) and GARCH-X by quasi-maximum likelihood (volatility block, volatility-lead test) |
+| `leadlag/kalman.py` | State-space model of a time-varying lead (Kalman filter and smoother) |
+| `leadlag/robust.py` | Model-free cross-checks: surrogate cross-correlation test, coherence and phase |
+| `leadlag/network.py` | Lead-lag network and net-lead ranking across all series |
+| `leadlag/detector.py` | Command line and helpers: one pair, your own CSV, full scan, network |
+| `leadlag/model_page.py` | The app's Lead-lag model section |
+| `leadlag/map_page.py`, `leadlag/mapdata.py` | The Relationship map section and its link strengths |
+| `leadlag/glossary.py` | Formula library and plain-English explanations |
+| `leadlag/selftest.py` | Checks the statistics against statsmodels and known answers |
+| `events/*.csv` | Editable lists of WASDE and OPEC dates |
+| `data/leadlag.db` | The research database (created by the build) |
+
+## Data
+
+- 10 commodities: continuous front-month futures from Yahoo Finance (WTI, Brent, natural gas, gasoline, copper, gold, silver, corn, wheat, soybeans).
+- 11 Select Sector SPDR ETFs, dividend-adjusted.
+- Controls: S&P 500, U.S. dollar index, VIX (Yahoo); 10-year and 2-year Treasury yields (FRED).
+- Reference: WTI and Henry Hub spot prices and the NBER recession flag (FRED).
+
+Requested start is January 1998. Sector ETFs begin in December 1998 (XLRE in 2015, XLC in 2018) and Yahoo's futures histories begin in 2000 (Brent in 2007), so most pairs have about 26 years of overlap.
+
+## Method notes and limitations
+
+- **Sign convention:** a positive lag means the commodity moved first.
+- **Roll adjustment** uses exchange expiry rules to flag contract-switch days, because Yahoo does not publish contract-level history. Flags can be a day off. Metals are not flagged. Compare results with masking on and off.
+- **Closing times differ:** futures settle 1.5 to 2.5 hours before the stock market closes. This works against finding "commodity leads" and can create a spurious "sector leads" result at lag 1.
+- **Event calendars:** the two EIA calendars are rule-based approximations. `events/wasde_dates.csv` holds every WASDE release from 2000 to 2026 taken from USDA's ESMIS archive (WASDE was not published in October 2013, January 2019 and October 2025). `events/opec_meetings.csv` is a list of 34 landmark OPEC / OPEC+ decisions, not every meeting; verify the dates you rely on before citing event results.
+- **Small samples:** monthly results rest on about 300 observations per pair, and 110 pairs are tested at once. The model flags any fit with fewer than 500 observations; treat monthly detections as candidates to re-test, not findings.
+- **Multiple testing:** with 110 pairs per setting, about 5 pass a 5% test by luck. The shortlist uses Benjamini-Hochberg q-values, sign stability in rolling windows, and an out-of-sample forecast test.
+- Statistical evidence of a lead is not evidence of a tradable strategy; no costs are modelled. Not investment advice.
+
+## Hosting on Streamlit Community Cloud
+
+1. Put this folder in a GitHub repository, including `data/leadlag.db` (Yahoo often blocks downloads from cloud servers, so ship the built database).
+2. At share.streamlit.io choose the repository and `app.py` as the entry point.
+
+## Reference
+
+Driesprong, G., Jacobsen, B., and Maat, B. (2008). Striking oil: Another puzzle? *Journal of Financial Economics*, 89(2), 307-327.
