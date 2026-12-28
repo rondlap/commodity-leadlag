@@ -74,6 +74,7 @@ In the app, the **Overview** is a scroll-driven story of the main findings (ever
 | `leadlag/garch.py` | GARCH(1,1) and GARCH-X by quasi-maximum likelihood (volatility block, volatility-lead test) |
 | `leadlag/kalman.py` | State-space model of a time-varying lead (Kalman filter and smoother) |
 | `leadlag/robust.py` | Model-free cross-checks: surrogate cross-correlation test, coherence and phase |
+| `leadlag/robustness.py` | Robustness checks across nine settings and the OPEC placebo test |
 | `leadlag/network.py` | Lead-lag network and net-lead ranking across all series |
 | `leadlag/detector.py` | Command line and helpers: one pair, your own CSV, full scan, network |
 | `leadlag/model_page.py` | The app's Lead-lag model section |
@@ -102,7 +103,8 @@ Requested start is January 1998. Sector ETFs begin in December 1998 (XLRE in 201
 - **Sign convention:** a positive lag means the commodity moved first.
 - **Roll adjustment** uses exchange expiry rules to flag contract-switch days, because Yahoo does not publish contract-level history. Flags can be a day off. Metals are not flagged. Compare results with masking on and off.
 - **Closing times differ:** futures settle 1.5 to 2.5 hours before the stock market closes. This works against finding "commodity leads" and can create a spurious "sector leads" result at lag 1.
-- **Event calendars:** the two EIA calendars are rule-based approximations. `events/wasde_dates.csv` holds every WASDE release from 2000 to 2026 taken from USDA's ESMIS archive (WASDE was not published in October 2013, January 2019 and October 2025). `events/opec_meetings.csv` is a list of 34 landmark OPEC / OPEC+ decisions, not every meeting; verify the dates you rely on before citing event results.
+- **Event calendars:** the two EIA calendars are rule-based approximations. `events/wasde_dates.csv` holds every WASDE release from 2000 to 2026 taken from USDA's ESMIS archive (WASDE was not published in October 2013, January 2019 and October 2025). `events/opec_meetings.csv` holds 45 OPEC / OPEC+ decisions (the original 34 landmark decisions plus every target-changing decision from 2025 onward and the UAE's exit), each checked against a press release or news report on 28 Dec 2026; the inclusion rule is in `events/README.md`.
+- **Robustness:** `python -m leadlag.robustness` re-runs every pair test under nine settings (roll masking off, no controls, fixed lag, outliers clipped, 2020 removed, three sub-periods) and runs a 5,000-draw placebo test of the OPEC result. Results appear at the bottom of Scan and findings. The OPEC delayed drift (+0.54, z = 2.4 on all 45 days) disappears without 2020 (+0.05, z = 0.25), and random days produce a drift that large 4.4% of the time, so it is not treated as a finding.
 - **Small samples:** monthly results rest on about 300 observations per pair, and 110 pairs are tested at once. The model flags any fit with fewer than 500 observations; treat monthly detections as candidates to re-test, not findings.
 - **Multiple testing:** with 110 pairs per setting, about 5 pass a 5% test by luck. The shortlist uses Benjamini-Hochberg q-values, sign stability in rolling windows, and an out-of-sample forecast test.
 - Statistical evidence of a lead is not evidence of a tradable strategy; no costs are modelled. Not investment advice.

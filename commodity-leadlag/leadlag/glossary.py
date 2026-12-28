@@ -316,6 +316,19 @@ G = {
         read="The bands are 95% wild-bootstrap intervals (400 replications), for each period and for the running total. A delayed response is believable only if its band excludes zero.",
         caution="A response is the model's average reaction over the whole sample. It is not a forecast for any particular day, and real moves of the size chosen often happened in unusual markets.",
     ),
+    "robustness": dict(
+        title="Robustness checks", group="Validation",
+        plain="A result is only worth trusting if it does not depend on one arbitrary choice. Every pair is re-tested with futures roll days left in, without the lagged control variables, with a fixed lag length instead of one chosen by BIC, with extreme days clipped, without 2020, and in three separate periods (1998-2007, 2008-2019, 2020 onward). False-discovery control is applied again inside each setting.",
+        read="A pair that survives in most settings is a candidate for modelling. A pair that appears in only one setting is most likely luck or an artefact of that setting.",
+        caution="Sub-periods are shorter, so each test has less power; a pair can disappear there because the sample is small, not because the effect is gone.",
+    ),
+    "placebo": dict(
+        title="Placebo (random-date) test", group="Validation",
+        plain="To check whether an event result could be luck, the same calculation is repeated thousands of times on randomly chosen trading days instead of the real event days. The share of random draws that look at least as impressive as the real events is the placebo p-value.",
+        formula=r"p_{placebo} = \frac{1}{B}\sum_{b=1}^{B} \mathbf{1}\{\hat d_b \ge \hat d_{events}\}",
+        read="A small placebo p-value (say under 0.05) means random days rarely produce a result this strong. A larger one means the event days are not special.",
+        caution="It does not fix a biased choice of event dates; it only measures how unusual the result is relative to random days.",
+    ),
     "network": dict(
         title="Lead-lag network and net-lead score", group="The lead-lag model",
         plain="Every series is tested against every other in both directions. A series' net-lead score is the predictive strength it sends to others minus what it receives.",

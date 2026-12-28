@@ -13,7 +13,7 @@ Scenes
     5  The luck test: pairs significant before correction light up, then fade under false-discovery control.
     6  The clock: futures settle before stocks close, which makes sectors look like leaders.
     7  Driesprong, Jacobsen and Maat (2008): the oil effect before and after publication.
-    8  The exception: OPEC decision days.
+    8  The apparent exception: OPEC decision days, and how it disappears without 2020.
     9  Explore: links into each section.
 Motion is scroll-driven only; with 'reduce motion' set, each scene shows its finished state.
 """
@@ -109,15 +109,29 @@ def story_data(stamp):
         dri.append(dict(label=lab, a=finite(r["beta"][1], 4), se=finite(r["se"][1], 4), p=finite(r["p"][1], 4), n=len(df)))
     out["dri"] = dri
 
-    # 8: OPEC decision days vs ordinary days
+    # 8: OPEC decision days vs ordinary days, with and without 2020, plus the placebo test
     try:
         flags = E.event_flags(ret.index)["OPEC"]
         lp = E.local_projection(ret["XLE"], ret["WTI"], flags, 5)
         day = lp[lp["kind"] == "day"].sort_values("h")
         dr = lp[(lp["kind"] == "drift") & (lp["h"] == lp["h"].max())].iloc[0]
+        f2 = flags & (flags.index.year != 2020)
+        lp2 = E.local_projection(ret["XLE"], ret["WTI"], f2, 5)
+        day2 = lp2[lp2["kind"] == "day"].sort_values("h")
+        dr2 = lp2[(lp2["kind"] == "drift") & (lp2["h"] == lp2["h"].max())].iloc[0]
+        n2020 = int((flags & (flags.index.year == 2020)).sum())
+        placebo = None
+        if D.has_table("opec_robust", C.DB_PATH):
+            t = D.read_table("opec_robust", C.DB_PATH)
+            t = t[t["kind"] == "placebo"]
+            if len(t):
+                placebo = dict(p=finite(t["p_placebo_drift"].iloc[0], 4), draws=str(t["label"].iloc[0]).split(" ")[0])
         out["opec"] = dict(ev=[finite(v, 4) for v in day["b_event"]], no=[finite(v, 4) for v in day["b_normal"]],
+                           ex=[finite(v, 4) for v in day2["b_event"]],
                            drift=finite(dr["b_event"], 4), z=finite(dr["b_event"] / dr["se_event"], 3) if dr["se_event"] > 0 else None,
-                           n=int(dr["n_events"]), drift_no=finite(dr["b_normal"], 4))
+                           n=int(dr["n_events"]), drift_no=finite(dr["b_normal"], 4),
+                           drift_ex=finite(dr2["b_event"], 4), z_ex=finite(dr2["b_event"] / dr2["se_event"], 3) if dr2["se_event"] > 0 else None,
+                           n_ex=int(dr2["n_events"]), n2020=n2020, placebo=placebo)
     except Exception:
         out["opec"] = None
     return out
@@ -218,9 +232,9 @@ const SC=[
  {len:1.4, k:'A published effect', h:'Driesprong, Jacobsen and Maat found a lag. It faded.',
   p:dri.length>1?`Their 2008 paper reported that a rise in oil this month predicts lower stock returns next month. In this data the S&P 500 shows it clearly before 2008 and not after.`:'',
   t:dri.length>1?`Monthly S&P 500 return on last month's oil return. ${dri[0].label}: ${fmt(dri[0].a,3)} (p ${dri[0].p.toFixed(3)}, ${dri[0].n} months). ${dri[1].label}: ${fmt(dri[1].a,3)} (p ${dri[1].p.toFixed(2)}, ${dri[1].n} months).`:''},
- {len:1.45, k:'The exception', h:'On OPEC days, the reaction <em>keeps going</em>.',
-  p:op?`On ordinary days XLE has finished reacting to oil by the close. On the ${op.n} landmark OPEC decision days, it keeps moving with oil for five more trading days.`:'',
-  t:op?`Local projection, response per unit of WTI return. Delayed drift over days 1\u20135: ${fmt(op.drift,2)} on OPEC days (z = ${op.z.toFixed(1)}) vs ${fmt(op.drift_no,2)} on other days. Only ${op.n} events, chosen in hindsight: treat as a lead, not a rule.`:''},
+ {len:1.7, k:'The exception', h:'The one exception was <em>2020</em>.',
+  p:op?`On the ${op.n} OPEC decision days in the sample, XLE seems to keep moving with oil for five more trading days. Keep scrolling: take out 2020, when ${op.n2020} of those decisions met the COVID crash, and the delay disappears.`:'',
+  t:op?`Local projection, XLE response per unit of WTI return. Delayed drift over days 1\u20135: ${fmt(op.drift,2)} on all OPEC days (z = ${op.z.toFixed(1)}), ${fmt(op.drift_ex,2)} without 2020 (z = ${op.z_ex.toFixed(1)}), ${fmt(op.drift_no,2)} on ordinary days.`+(op.placebo?` Random sets of ${op.n} trading days give a drift this large ${(100*op.placebo.p).toFixed(1)}% of the time (${op.placebo.draws} draws).`:''):''},
  {len:1.3, k:'Explore', h:'Now test it yourself.',
   p:'Every number above is computed live from the research database. Each section lets you change the pair, the frequency or the assumptions and see what survives.',
   t:'Research tool for an independent study project; not investment advice.'},
@@ -416,23 +430,29 @@ function drawDri(p,fade){
   axisText('next-month S&P 500 return per unit of oil return',b.x,b.y+b.h+18,'left',MUTED,10);
   cx.globalAlpha=1;
 }
-// scene 8 OPEC
+// scene 8 OPEC: all decision days, ordinary days, then the same decisions without 2020
 function drawOpec(p,fade){
   if(!op)return;const b=box;cx.globalAlpha=fade;
-  const cum=a=>{let s=0;return a.map(v=>(s+=v));};const ce=cum(op.ev),cn=cum(op.no);
-  const hi=Math.max(...ce,...cn)*1.15,lo=Math.min(0,...ce,...cn);
+  const cum=a=>{let s=0;return a.map(v=>(s+=v));};const ce=cum(op.ev),cn=cum(op.no),cx2=cum(op.ex);
+  const hi=Math.max(...ce,...cn,...cx2)*1.15,lo=Math.min(0,...ce,...cn,...cx2);
   const X=h=>b.x+b.w*h/5,Y=v=>b.y+b.h*0.85*(1-(v-lo)/(hi-lo));
-  [0,0.25,0.5,0.75,1,1.25].forEach(v=>{if(v>hi)return;cx.strokeStyle='#21262d';cx.lineWidth=1;cx.beginPath();cx.moveTo(b.x,Y(v));cx.lineTo(b.x+b.w,Y(v));cx.stroke();axisText(v.toFixed(2),b.x-6,Y(v)+3.5,'right',MUTED,9.5);});
-  for(let h=0;h<=5;h++)axisText(h===0?'event day':'+'+h,X(h),b.y+b.h*0.85+18,'center');
-  const reach=clamp(p/0.75,0,1)*5;
-  const path=(c,col,w,dash)=>{cx.beginPath();for(let h=0;h<=Math.floor(reach);h++){const x=X(h),y=Y(c[h]);if(h===0)cx.moveTo(x,y);else cx.lineTo(x,y);}
-    const f=reach-Math.floor(reach);if(Math.floor(reach)<5&&f>0){const h=Math.floor(reach);cx.lineTo(X(h+f),Y(lerp(c[h],c[h+1],f)));}
+  [0,0.25,0.5,0.75,1,1.25].forEach(v=>{if(v>hi)return;cx.strokeStyle=RULE;cx.lineWidth=1;cx.beginPath();cx.moveTo(b.x,Y(v));cx.lineTo(b.x+b.w,Y(v));cx.stroke();axisText(v.toFixed(2),b.x-6,Y(v)+3.5,'right',MUTED,9.5);});
+  for(let h=0;h<=5;h++)axisText(h===0?'decision day':'+'+h,X(h),b.y+b.h*0.85+18,'center');
+  const reach=clamp(p/0.45,0,1)*5, reach2=clamp((p-0.5)/0.35,0,1)*5;
+  const path=(c,col,w,dash,r)=>{if(r<=0)return;cx.beginPath();for(let h=0;h<=Math.floor(r);h++){const x=X(h),y=Y(c[h]);if(h===0)cx.moveTo(x,y);else cx.lineTo(x,y);}
+    const f=r-Math.floor(r);if(Math.floor(r)<5&&f>0){const h=Math.floor(r);cx.lineTo(X(h+f),Y(lerp(c[h],c[h+1],f)));}
     cx.strokeStyle=col;cx.lineWidth=w;cx.setLineDash(dash||[]);cx.stroke();cx.setLineDash([]);};
-  path(cn,FAINT,2,[5,4]);path(ce,ACC,2.6);
-  const hN=Math.floor(reach);[[ce,ACC,'OPEC DECISION DAYS'],[cn,MUTED,'ORDINARY DAYS']].forEach(([c,col,l])=>{cx.fillStyle=col;cx.beginPath();cx.arc(X(hN),Y(c[hN]),4,0,7);cx.fill();
-    if(reach>4.9)axisText(l,X(5)-6,Y(c[5])+(c===ce?-12:18),'right',col,10.5);});
+  const dim=reach2>0?0.45:1;
+  cx.globalAlpha=fade;path(cn,FAINT,2,[5,4],reach);
+  cx.globalAlpha=fade*dim;path(ce,ACC,2.6,null,reach);
+  cx.globalAlpha=fade;path(cx2,CRUDE,2.8,null,reach2);
+  const lab=(c,col,l,r,dy)=>{if(r<0.01)return;const h=Math.min(5,r);const hN=Math.floor(h);cx.fillStyle=col;cx.beginPath();cx.arc(X(hN),Y(c[hN]),4,0,7);cx.fill();
+    if(r>4.9)axisText(l,X(5)-6,Y(c[5])+dy,'right',col,10.5);};
+  cx.globalAlpha=fade*dim;lab(ce,ACC,`ALL ${op.n} OPEC DAYS`,reach,-12);
+  cx.globalAlpha=fade;lab(cn,MUTED,'ORDINARY DAYS',reach,18);lab(cx2,CRUDE,'OPEC DAYS WITHOUT 2020',reach2,-12);
   axisText('XLE cumulative response per unit of WTI move',b.x,b.y-10,'left',MUTED,10);
-  if(mx>b.x&&mx<b.x+b.w&&my>b.y&&my<b.y+b.h){const h=clamp(Math.round((mx-b.x)/b.w*5),0,5);showTip(`day ${h}: OPEC ${ce[h].toFixed(2)}  ordinary ${cn[h].toFixed(2)}`);}
+  if(mx>b.x&&mx<b.x+b.w&&my>b.y&&my<b.y+b.h){const h=clamp(Math.round((mx-b.x)/b.w*5),0,5);
+    showTip(`day ${h}: all OPEC ${ce[h].toFixed(2)}${reach2>0?'  without 2020 '+cx2[h].toFixed(2):''}  ordinary ${cn[h].toFixed(2)}`);}
   cx.globalAlpha=1;
 }
 // ------------------------------------------------------------------ tooltip

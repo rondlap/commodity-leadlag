@@ -1,35 +1,46 @@
-date,note
-2008-09-10,Vienna: output cut to quota levels
-2008-10-24,Emergency meeting: 1.5 mb/d cut
-2008-12-17,Oran meeting: 2.2 mb/d cut
-2011-06-08,Meeting ends without agreement
-2014-11-27,No cut despite falling prices
-2015-12-04,Output ceiling abandoned
-2016-06-02,Vienna: no change to output
-2016-09-28,Algiers accord to limit output
-2016-11-30,Vienna agreement: first cut since 2008
-2017-05-25,Cuts extended nine months
-2017-11-30,Cuts extended through 2018
-2018-06-22,Agreement to raise output
-2018-12-07,OPEC+ 1.2 mb/d cut
-2019-06-29,Russia-Saudi agree to extend cuts (G20)
-2019-07-02,OPEC+ extends cuts
-2019-12-06,OPEC+ deepens cuts
-2020-03-06,OPEC+ talks collapse
-2020-03-07,Saudi announces output rise and price cuts
-2020-04-12,OPEC+ record 9.7 mb/d cut
-2021-07-05,OPEC+ meeting abandoned (Saudi-UAE dispute)
-2021-07-18,OPEC+ agrees gradual increases
-2021-11-04,OPEC+ keeps 0.4 mb/d monthly increase
-2021-12-02,OPEC+ keeps increase despite Omicron
-2022-10-05,OPEC+ 2 mb/d cut
-2023-04-02,Surprise voluntary cuts
-2023-06-04,Saudi extra 1 mb/d cut
-2023-11-30,Additional voluntary cuts
-2024-06-02,OPEC+ extends cuts into 2025
-2024-12-05,OPEC+ delays output increases to April 2025
-2025-04-03,Eight members: 411 kb/d May increase
-2025-05-31,Eight members: 411 kb/d July increase
-2025-07-05,Eight members: 548 kb/d August increase
-2025-08-03,Eight members: 547 kb/d September increase
-2025-09-07,Eight members: October increase begins second cut tranche
+date,note,set,source
+2008-09-10,Vienna: members to comply strictly with 28.8 mb/d quotas (about 0.52 mb/d cut),landmark,https://www.ogj.com/drilling-production/drilling-operations/article/17217557/opec-promises-strict-compliance
+2008-10-24,Emergency meeting: 1.5 mb/d cut,landmark,https://www.pbs.org/newshour/economy/business-july-dec08-opec_10-24
+2008-12-17,Oran: 2.2 mb/d quota cut (4.2 mb/d below September actual output),landmark,https://www.opec.org/pr-detail/463-17-dec-2008.html
+2011-06-08,Meeting ends without agreement,landmark,https://www.ogj.com/general-interest/economics-markets/article/17265706/market-watch-opec-deadlocked-production-quotas-remain-unchanged
+2014-11-27,No cut despite falling prices (US market closed; first trading day 28 Nov),landmark,https://www.opec.org/pr-detail/84-27-nov-2014.html
+2015-12-04,Output ceiling abandoned,landmark,https://m.investing.com/news/commodities-news/opec-sticks-to-output-policies-as-global-glut-grows-374454
+2016-06-02,Vienna: no change to output,landmark,https://ttnews.com/articles/opec-decides-not-set-cap-oil-output
+2016-09-28,Algiers accord to limit output,landmark,https://worldoil.com/news/2016/9/28/opec-agrees-outlines-of-first-oil-production-cut-in-eight-years/
+2016-11-30,Vienna agreement: first cut since 2008,landmark,https://www.opec.org/pr-detail/458-30-nov-2016.html
+2017-05-25,Cuts extended nine months,landmark,https://www.ogj.com/general-interest/article/17229056/opec-non-opec-producers-extend-production-target-agreement-for-9-months
+2017-11-30,Cuts extended through 2018,landmark,https://jpt.spe.org/opec-non-opec-partnership-extends-production-cuts-through-2018
+2018-06-22,Agreement to raise output (OPEC+ endorsed 23 June),landmark,https://thestar.com.my/business/business-news/2019/06/29/russia-agrees-with-saudi-to-extend-opec-deal-says-putin
+2018-12-07,OPEC+ 1.2 mb/d cut,landmark,https://www.ogj.com/articles/2018/12/opec-non-opec-producers-agree-to-1-2-million-b-d-cut.html
+2019-06-29,"Russia-Saudi agree to extend cuts (G20 Osaka, Saturday)",landmark,https://rferl.org/a/russia-saudis-agree-opec-output-cut-extended/30028133.html
+2019-07-02,OPEC+ extends cuts (meeting 1-2 July),landmark,https://japantimes.co.jp/news/2019/06/30/business/putin-says-russia-saudi-arabia-will-maintain-oil-cuts-long-nine-months
+2019-12-06,OPEC+ deepens cuts by 0.5 mb/d,landmark,https://jpt.spe.org/opec-non-opec-allies-extend-increase-production-cuts
+2020-03-06,OPEC+ talks collapse,landmark,https://hartenergy.com/news/crazy-saudi-oil-price-cuts-seen-reigniting-market-share-war-186325
+2020-03-07,"Saudi Aramco slashes selling prices, price war begins (Saturday)",landmark,https://www.bnnbloomberg.ca/saudi-aramco-slashes-crude-prices-kicking-off-price-war-1.1401759
+2020-04-12,OPEC+ record 9.7 mb/d cut (Sunday),landmark,https://spglobal.com/commodity-insights/en/news-research/latest-news/crude-oil/041220-opec-finalizes-oil-cut-deal-halting-a-bruising-price-war-but-coronavirus-pain-to-linger
+2021-07-05,"OPEC+ meeting called off (Saudi-UAE dispute; US holiday, first trading day 6 Jul)",landmark,https://www.ogj.com/general-interest/economics-markets/article/14206261/opec-meeting-postponed-indefinitely
+2021-07-18,OPEC+ agrees gradual 0.4 mb/d monthly increases,landmark,https://jpt.spe.org/opec-to-add-more-supply-next-month-opec-elects-new-secretary-general
+2021-11-04,OPEC+ keeps 0.4 mb/d monthly increase despite US pressure,landmark,https://www.argusmedia.com/en/news/2291906-opec-quota-gap-widens
+2021-12-02,OPEC+ keeps increase despite Omicron,landmark,https://www.spglobal.com/platts/en/market-insights/latest-news/oil/120221-opec-sticks-with-400000-bd-output-hike-despite-spr-releases-omicron
+2022-10-05,OPEC+ 2 mb/d cut,landmark,https://time.com/6219783/opec-large-production-cut/
+2023-04-02,Surprise voluntary cuts of about 1.66 mb/d (Sunday),landmark,https://spglobal.com/commodity-insights/en/news-research/latest-news/crude-oil/040323-top-opec-committee-urges-compliance-after-major-voluntary-cuts-announced
+2023-06-04,Saudi extra 1 mb/d cut (Sunday),landmark,https://www.spglobal.com/commodity-insights/en/news-research/latest-news/crude-oil/060423-saudi-arabia-leads-opec-alliance-in-aggressive-precautionary-oil-cut
+2023-11-30,Additional voluntary cuts of about 2.2 mb/d,landmark,https://www.lloydslist.com/LL1151741/Opec-extends-production-cuts-again
+2024-06-02,"OPEC+ extends cuts into 2025, sets phase-out schedule (Sunday)",landmark,https://www.spglobal.com/energy/en/news-research/latest-news/crude-oil/060224-opec-extends-voluntary-cuts-to-september-sets-phase-out-schedule
+2024-12-05,OPEC+ delays output increases to April 2025,landmark,https://thenationalnews.com/business/energy/2024/12/05/opec-extends-voluntary-output-cuts-of-22-million-bpd-until-end-of-march-2025
+2025-04-03,Eight members: 411 kb/d May increase (three increments at once),landmark,https://opec.org/pr-detail/557-03-april-2025.html
+2025-05-03,Eight members: 411 kb/d June increase (Saturday),added,https://opec.org/pr-detail/563-03-may-2025.html
+2025-05-31,Eight members: 411 kb/d July increase (Saturday),landmark,https://www.opec.org/pr-detail/566-31-may-2025.html
+2025-07-05,Eight members: 548 kb/d August increase (Saturday),landmark,https://www.spglobal.com/energy/en/news-research/latest-news/crude-oil/070525-opec-approves-higher-than-expected-aug-crude-quota-hike
+2025-08-03,Eight members: 547 kb/d September increase (Sunday),landmark,https://www.spglobal.com/energy/en/news-research/latest-news/crude-oil/080325-opec-agrees-to-fully-unwind-voluntary-crude-output-cuts-in-sept
+2025-09-07,"Eight members: 137 kb/d October increase, second tranche begins (Sunday)",landmark,https://opec.org/pr-detail/573-07-september-2025.html
+2025-10-05,Eight members: 137 kb/d November increase (Sunday),added,https://www.opec.org/pr-detail/578-05-october-2025.html
+2025-11-02,"Eight members: 137 kb/d December increase, pause for Jan-Mar 2026 (Sunday)",added,https://opec.org/pr-detail/1574579-02-november-2025.html
+2026-03-01,Eight members resume unwinding: 206 kb/d April increase (Sunday),added,https://egyptoil-gas.com/news/opec-to-gradually-restore-1-65-mmbbl-d-as-eight-members-agree-april-output-hike/
+2026-04-05,Eight members: 206 kb/d May increase (Sunday),added,https://www.aljazeera.com/news/2026/4/5/opec-agrees-to-hike-oil-output-warns-of-slow-recovery-after-attacks
+2026-04-28,"UAE announces exit from OPEC and OPEC+, effective 1 May",added,https://www.eia.gov/todayinenergy/detail.php?id=67804
+2026-05-03,"Seven members: 188 kb/d June increase, first meeting after UAE exit (Sunday)",added,https://www.thenationalnews.com/news/gulf/2026/05/03/opec-producers-agree-on-june-output-adjustment-and-reaffirm-market-stability-commitment/
+2026-06-07,Seven members: 188 kb/d July increase; 41st OPEC+ ministerial meeting (Sunday),added,https://www.opec.org/press-releases.html
+2026-07-05,Seven members: 188 kb/d August increase (Sunday),added,https://www.iraq-businessnews.com/2026/07/06/opec-to-increase-output-from-august/
+2026-08-02,"Seven members: 188 kb/d September increase, completes 1.65 mb/d rollback (Sunday)",added,https://www.opec.org/press-releases.html
+2026-09-06,Seven members pause increases for October (Sunday),added,https://www.cnbc.com/2026/09/06/opec-oil-output-october.html

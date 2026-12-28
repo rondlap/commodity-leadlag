@@ -806,6 +806,85 @@ def page_scan(stamp, meta):
     with st.expander("Full results table and download"):
         show_df(d.drop(columns=["link"], errors="ignore").round(5), key="full_tab", height=420)
         st.download_button("Download all scan results (CSV)", summ.to_csv(index=False).encode(), "pair_summary.csv", "text/csv")
+    robustness_section(stamp)
+
+
+def robustness_section(stamp):
+    rs = load_table(stamp, "robust_summary")
+    rp = load_table(stamp, "robust_pairs")
+    op = load_table(stamp, "opec_robust")
+    st.subheader("Robustness: does the answer survive different choices?")
+    if not len(rs):
+        st.info("The robustness checks have not been run yet. Run `python -m leadlag.robustness` in the project folder.")
+        return
+    st.caption("Every pair re-tested under nine settings. Each cell: pairs where the commodity leads after false-discovery "
+               "control (q < 0.10), with the number significant at 5% before correction in brackets.")
+    cols = [(f, t) for f in C.FREQ for t in C.TARGETS]
+    names = {(f, t): f"{C.FREQ[f]['label']}, {'raw' if t == 'raw' else 'vs S&P'}" for f, t in cols}
+    rows = []
+    for v in rs["variant"].unique():
+        d = rs[rs["variant"] == v]
+        row = {"Setting": d["label"].iloc[0]}
+        for f, t in cols:
+            r = d[(d["freq"] == f) & (d["target"] == t)]
+            row[names[(f, t)]] = f"{int(r['fdr'].iloc[0])} ({int(r['raw5'].iloc[0])} of {int(r['pairs'].iloc[0])})" if len(r) else "n/a"
+        dx = d[(d["freq"] == "D") & (d["target"] == "excess")]
+        row["Daily: sector leads (vs S&P)"] = int(dx["rev_fdr"].iloc[0]) if len(dx) else None
+        rows.append(row)
+    show_df(pd.DataFrame(rows), key="rob_tab")
+    base = rs[rs["variant"] == "baseline"]
+    others = rs[rs["variant"] != "baseline"]
+    dw = others[others["freq"].isin(["D", "W"])].groupby("variant")["fdr"].sum()
+    clean = int((dw == 0).sum())
+    most = 0
+    if len(rp):
+        dwp = rp[(rp["q"] < 0.10) & rp["freq"].isin(["D", "W"])].groupby(["freq", "target", "commodity", "sector"]).size()
+        most = int(dwp.max()) if len(dwp) else 0
+    st.markdown(f"**Reading.** At the daily and weekly frequencies no commodity lead survives correction in the baseline, nor in "
+                f"{clean} of the {len(dw)} alternative settings. Where a few do appear, they change from setting to setting: no daily "
+                f"or weekly pair survives in more than {most} of the {rs['variant'].nunique()} settings. Most appear when the lagged "
+                "market, dollar, VIX and rate controls are dropped, which is why the scan keeps them. The sector-leads-commodity "
+                "pattern holds in most full-sample settings but is concentrated in 2008-2019 and nearly absent before 2008 and "
+                "after 2020, consistent with a closing-time effect rather than real information flow.")
+    if len(rp):
+        sv = rp[rp["q"] < 0.10].groupby(["freq", "target", "commodity", "sector"])["variant"].apply(list).reset_index()
+        sv["n"] = sv["variant"].map(len)
+        sv = sv[sv["n"] >= 2].sort_values("n", ascending=False)
+        if len(sv):
+            lab = dict(zip(rs["variant"], rs["label"]))
+            v = pd.DataFrame({"Pair": [f"{name_of(r.commodity)} → {r.sector}" for r in sv.itertuples()],
+                              "Frequency": sv["freq"].map(lambda k: C.FREQ[k]["label"]),
+                              "Sector return": sv["target"].map(lambda k: "raw" if k == "raw" else "vs S&P"),
+                              "Settings where it survives": sv["n"].map(lambda n: f"{n} of {rs['variant'].nunique()}"),
+                              "Which": sv["variant"].map(lambda l: ", ".join(lab.get(x, x) for x in l))})
+            st.markdown("**Pairs that survive in more than one setting**")
+            show_df(v, key="rob_pairs")
+    explain_btn("robustness", "Why test so many settings?")
+    if len(op):
+        st.markdown("**The OPEC event result**")
+        sub = op[op["kind"] == "subset"]
+        v = pd.DataFrame({"Event days": sub["label"], "Sector return": sub["target"].map(lambda k: "raw" if k == "raw" else "vs S&P"),
+                          "Events": sub["n_events"].astype(int), "Same-day response": sub["same_day"].round(3),
+                          "Delayed drift, days 1-5": sub["drift"].round(3), "z": sub["z"].round(2),
+                          "Ordinary days drift": sub["drift_normal"].round(3)})
+        show_df(v, key="opec_rob")
+        pl = op[op["kind"] == "placebo"]
+        pz = load_table(stamp, "opec_placebo")
+        if len(pl) and len(pz):
+            r = pl.iloc[0]
+            fig = go.Figure(go.Histogram(x=pz["drift"], nbinsx=60, marker=dict(color=GRAY), name="Random days",
+                                         hovertemplate="drift %{x:.2f}<br>%{y} draws<extra></extra>"))
+            fig.add_vline(x=float(r["obs_drift"]), line=dict(color=ORANGE, width=2),
+                          annotation_text=f"OPEC days {r['obs_drift']:+.2f}", annotation_font_color=ORANGE)
+            show_fig(style(fig, 300, title=f"Placebo test: delayed drift on {r['label']}",
+                           xtitle="XLE delayed drift (days 1-5) per unit of WTI move", ytitle="Draws", legend=False), "opec_placebo_fig")
+            ex = sub[(sub["key"] == "ex2020") & (sub["target"] == "raw")]
+            ex_txt = f" Without 2020 the drift is {float(ex['drift'].iloc[0]):+.2f} (z = {float(ex['z'].iloc[0]):.2f})." if len(ex) else ""
+            st.markdown(f"**Reading.** On all OPEC decision days the sector keeps moving with oil after the decision "
+                        f"(drift {r['obs_drift']:+.2f}, z = {r['obs_z']:.2f}), but random sets of the same number of days produce a drift "
+                        f"at least this large {100 * r['p_placebo_drift']:.1f}% of the time.{ex_txt} The apparent delay comes from the "
+                        "March-April 2020 crash, so it is not a reliable pattern.")
+        explain_btn("placebo", "What is a placebo test?")
 
 
 # --------------------------------------------------------------------------
