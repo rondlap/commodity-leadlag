@@ -12,3 +12,4 @@ data/live/
 *.building.db
 build/
 previous.db
+_backup_2026-12-28_pm/
