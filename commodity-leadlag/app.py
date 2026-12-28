@@ -10,6 +10,23 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import sys as _sys
+from pathlib import Path as _Path
+
+
+def _fresh_leadlag():
+    """Streamlit (and Streamlit Cloud after a git pull) re-runs app.py but keeps the leadlag
+    modules it imported earlier. If any leadlag file changed since then, drop them all so the
+    new code is imported together, never a mix of old and new."""
+    files = sorted((_Path(__file__).parent / "leadlag").glob("*.py"))
+    sig = tuple((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in files)
+    if getattr(_sys, "_leadlag_sig", None) != sig:
+        for name in [m for m in _sys.modules if m == "leadlag" or m.startswith("leadlag.")]:
+            del _sys.modules[name]
+        _sys._leadlag_sig = sig
+
+
+_fresh_leadlag()
 from leadlag import config as C
 from leadlag import data as D
 from leadlag import events as E
