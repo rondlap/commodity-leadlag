@@ -3,11 +3,53 @@
 Everything the platform analyses is declared here, so changing the research
 universe means editing this one file.
 """
+import contextvars
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-DB_PATH = DATA_DIR / "leadlag.db"
+
+
+class _ActiveDatabase(os.PathLike):
+    """The database the current request reads. Behaves like a pathlib.Path, but which file it
+    points to can be switched per session (latest data vs the frozen research snapshot)
+    without changing any of the code that uses it."""
+
+    def __init__(self, default):
+        self._default = Path(default)
+        self._var = contextvars.ContextVar("leadlag_db", default=None)
+
+    def current(self) -> Path:
+        return self._var.get() or self._default
+
+    def use(self, path):
+        self._var.set(Path(path) if path else None)
+
+    def __fspath__(self):
+        return str(self.current())
+
+    def __str__(self):
+        return str(self.current())
+
+    def __repr__(self):
+        return f"ActiveDatabase({self.current()})"
+
+    def __truediv__(self, other):
+        return self.current() / other
+
+    def __getattr__(self, name):
+        return getattr(self.current(), name)
+
+
+BUNDLED_DB = DATA_DIR / "leadlag.db"                      # the copy that ships with the code
+LIVE_DB = DATA_DIR / "live" / "leadlag.db"                # refreshed automatically (not in git)
+SNAPSHOT_DB = DATA_DIR / "snapshot_2026-11-25.db"         # frozen: the numbers in the written report
+SNAPSHOT_LABEL = "Research snapshot (data through 25 Nov 2026)"
+DB_PATH = _ActiveDatabase(os.environ.get("LEADLAG_DB") or BUNDLED_DB)
+# Where the daily refreshed database is published (GitHub release asset)
+LATEST_DB_URL = os.environ.get(
+    "LEADLAG_LATEST_URL", "https://github.com/rondlap/commodity-leadlag/releases/download/data-latest/leadlag.db")
 EVENTS_DIR = ROOT / "events"
 START = "1998-01-01"
 

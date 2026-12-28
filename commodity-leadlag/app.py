@@ -37,7 +37,25 @@ PAGES = ["Overview", "Data and cleaning", "Pair explorer", "Lead-lag model", "Sh
 # Cached loaders (the database file's modification time is part of every key)
 # --------------------------------------------------------------------------
 def db_stamp():
-    return os.path.getmtime(C.DB_PATH) if C.DB_PATH.exists() else 0.0
+    p = C.DB_PATH.current()
+    return f"{p}|{os.path.getmtime(p) if p.exists() else 0.0}"
+
+
+SNAP_OPT, LATEST_OPT = "Snapshot", "Latest"
+
+
+def choose_dataset():
+    """Point this session at the latest data or the frozen research snapshot, and fetch newer
+    data in the background (see leadlag/updater.py)."""
+    import threading
+    from leadlag import updater as U
+    if not st.session_state.get("_update_started"):
+        st.session_state["_update_started"] = True
+        threading.Thread(target=U.ensure_latest, daemon=True).start()
+    if st.session_state.get("dataset") == SNAP_OPT and C.SNAPSHOT_DB.exists():
+        C.DB_PATH.use(C.SNAPSHOT_DB)
+    else:
+        C.DB_PATH.use(U.latest_path())
 
 
 @st.cache_data(show_spinner=False)
@@ -137,15 +155,37 @@ def run_build(demo=False, scan_only=False, sims=100):
         lines.append(str(msg))
         box.write(str(msg))
 
+    import shutil
+    from leadlag import updater as U
+    from leadlag import robustness as R
+    source = C.DB_PATH.current()
+    if demo:                                   # first-run setup only: build straight into place
+        target = source
+    else:                                      # build a new copy; the one in use is never touched
+        C.LIVE_DB.parent.mkdir(parents=True, exist_ok=True)
+        target = C.LIVE_DB.with_suffix(".building.db")
+        target.unlink(missing_ok=True)
+        if scan_only:
+            shutil.copy2(source, target)
+            os.chmod(target, 0o644)
+    os.environ["LEADLAG_ONLINE_FIRST"] = "1"
     try:
+        C.DB_PATH.use(target)
         if not scan_only:
             if demo:
                 from leadlag.demo import build_demo_database
-                build_demo_database(C.DB_PATH, progress=say)
+                build_demo_database(target, progress=say)
             else:
-                D.build_database(C.DB_PATH, progress=say)
-        P.run_all(C.DB_PATH, progress=say, n_sims=sims)
-        P.run_model_scan(C.DB_PATH, progress=say, n_boot=200, n_sims=min(sims, 40))
+                D.build_database(target, progress=say)
+        P.run_all(target, progress=say, n_sims=sims)
+        P.run_model_scan(target, progress=say, n_boot=200, n_sims=min(sims, 40))
+        if not demo:
+            say("Robustness checks...")
+            R.run(target, progress=say, n_placebo=1000)
+            ok, why = U.validate(target)
+            if not ok:
+                raise RuntimeError("The new database failed its checks, so the current one was kept: " + "; ".join(why))
+            os.replace(target, C.LIVE_DB)
         box.update(label="Finished", state="complete")
         st.cache_data.clear()
         return True
@@ -153,6 +193,8 @@ def run_build(demo=False, scan_only=False, sims=100):
         box.update(label="Failed", state="error")
         st.error(f"{exc}")
         return False
+    finally:
+        C.DB_PATH.use(source)
 
 
 def setup_screen():
@@ -201,16 +243,29 @@ def headline_table(stamp):
 def rebuild_panel(stamp, meta):
     st.subheader("Rebuild the database or re-run the scan")
     st.caption(f"Database built {meta.get('built_at', 'n/a')}. Scan run {load_meta_results(stamp).get('run_at', 'n/a')}.")
+    from leadlag import updater as U
+    if C.DB_PATH.current() == C.SNAPSHOT_DB:
+        st.info("You are viewing the frozen research snapshot (data through 25 Nov 2026), which never changes. "
+                "Switch the sidebar to Latest to see or rebuild current data.")
+        return
+    stt = U.status()
+    st.markdown(f"New data is built automatically after every U.S. trading day and downloaded here every few hours. "
+                f"You are viewing data through **{meta.get('last_date', 'n/a')}**, built {meta.get('built_at', 'n/a')}."
+                + (f" The last check for newer data did not get through ({stt['last_error']}); it tries again automatically."
+                   if stt.get("last_error") else ""))
+    st.caption("You only need the buttons below to rebuild on this computer by hand. A rebuild makes a new copy and checks it; "
+               "the data you are viewing is only replaced if every check passes.")
     sims = st.slider("Simulations per cell in the validation study", 20, 400, 100, 20)
     a, b, c = st.columns(3)
-    if a.button("Refresh data from Yahoo Finance and FRED"):
+    if a.button("Check for new data now"):
+        U.ensure_latest(force=True)
+        st.cache_data.clear()
+        st.rerun()
+    if b.button("Rebuild here"):
         if run_build(sims=sims):
             st.rerun()
-    if b.button("Re-run the scan only"):
+    if c.button("Re-run the scan only"):
         if run_build(scan_only=True, sims=sims):
-            st.rerun()
-    if c.button("Replace with simulated demo data"):
-        if run_build(demo=True, sims=sims):
             st.rerun()
 
 
@@ -1091,6 +1146,7 @@ def show_ticker(stamp, meta):
 
 
 def main():
+    choose_dataset()
     if not D.has_table("returns", C.DB_PATH):
         setup_screen()
     stamp = db_stamp()
@@ -1100,6 +1156,12 @@ def main():
     nav_box.markdown(f'<div class="brand">Commodity<br>Lead-Lag</div><div class="brand-sub"><i></i>Data through {meta.get("last_date", "n/a")}</div>',
                      unsafe_allow_html=True)
     page = nav_box.radio("Section", PAGES, label_visibility="collapsed", key="nav")
+    if C.SNAPSHOT_DB.exists():
+        st.sidebar.segmented_control("Dataset", [LATEST_OPT, SNAP_OPT], default=LATEST_OPT, key="dataset",
+                                     help="Latest updates itself after every trading day. The 25 Nov snapshot is frozen: "
+                                          "it holds data through 25 Nov 2026, the data behind the numbers quoted in the written report.")
+        if C.DB_PATH.current() == C.SNAPSHOT_DB:
+            st.sidebar.caption("Frozen research snapshot: matches the written report.")
     if page != "Overview":
         show_ticker(stamp, meta)
     if meta.get("demo") == "1":

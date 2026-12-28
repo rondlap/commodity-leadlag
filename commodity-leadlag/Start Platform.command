@@ -38,6 +38,15 @@ if [ ! -f data/leadlag.db ] || [ "$1" = "--refresh" ]; then
     echo "The data build failed. The app will open on its setup screen, where you can retry or use demo data."
   fi
 fi
+echo "stage: updating-data" > logs/status.txt
+echo "Checking for newer market data (built automatically after each trading day)..."
+.venv/bin/python -c "
+from leadlag import updater as U
+s = U.ensure_latest(force=True, timeout=60)
+print('  ' + (('Data through ' + s['last_date'] + ', ' + U.describe(s)) if s.get('last_date') else 'Using the copy on this computer.'))
+if s.get('last_error'): print('  (kept the current data: ' + s['last_error'] + ')')
+" 2>&1 | tee logs/update.log || echo "  Could not check; using the data already on this computer."
+
 echo "stage: selftest" > logs/status.txt
 .venv/bin/python -m leadlag.selftest 2>&1 | tee logs/selftest.log
 

@@ -4,7 +4,7 @@ An interactive research tool that tests which commodity price movements lead the
 
 ## Run it
 
-**Mac:** double-click `Start Platform.command`. The first run creates a private Python environment, installs the packages, downloads the data, runs the full scan and the self-test, then opens the app at http://localhost:8501. Later runs open the app directly.
+**Mac:** double-click `Start Platform.command`. The first run creates a private Python environment, installs the packages, downloads the data, runs the full scan and the self-test, then opens the app at http://localhost:8501. Later runs check for newer data, then open the app.
 
 **Any system:**
 
@@ -58,6 +58,27 @@ res.irf["xy"]["pure"]     # impulse response of y to x-specific news
 
 In the app, the **Overview** is a scroll-driven story of the main findings (every number computed live from the database), the **Shock lab** lets you move a commodity by a chosen percentage and watch all 11 sectors respond day by day with 95% bands, and the **Relationship map** section draws all commodities and sectors as an animated network (floating map, flow diagram, bubble grid) with size showing strength, and the **Lead-lag model** section shows the same model for one pair, all pairs, the network, or an uploaded CSV.
 
+## Keeping the data current
+
+The data updates itself; nothing needs to be run by hand.
+
+1. **Every U.S. trading day** a scheduled GitHub job (`.github/workflows/refresh-data.yml` at the repository root) runs
+   `python -m leadlag.refresh`. That downloads every series again, re-runs the pair scan, the model scan and the
+   robustness checks, and checks the result. It runs at 22:41 UTC, after the New York close, and tries again at 04:23 UTC.
+2. **It publishes only a database that passes every check:** all commodities, sector ETFs and the S&P 500 downloaded;
+   the data is not older and has no fewer trading days than the published copy; the WTI-XLE correlation is in a sensible
+   range; every results table is present; the self-test passes. If anything fails, nothing is published and the
+   previous database stays live. The good database goes to the `data-latest` release of the repository.
+3. **The app downloads it** in the background every few hours (`leadlag/updater.py`), checks it again, and only then swaps
+   it in as `data/live/leadlag.db`. The Mac launcher does the same check before it opens the app. If there is no network,
+   the app keeps using the last good copy.
+4. **The research snapshot never changes.** `data/snapshot_2026-11-25.db` is the data behind the numbers in the written
+   report. Use the Dataset switch in the sidebar to change between Latest and Snapshot.
+
+To run the update straight away: on GitHub open **Actions**, then **Refresh data**, then **Run workflow**. A run takes
+about 20 minutes. If a run fails, GitHub emails the repository owner, and the Actions page shows which check failed.
+**Rebuild here** at the bottom of Data and cleaning rebuilds on your own computer, with the same checks.
+
 ## What is inside
 
 | Path | Purpose |
@@ -87,7 +108,10 @@ In the app, the **Overview** is a scroll-driven story of the main findings (ever
 | `leadlag/glossary.py` | Formula library and plain-English explanations |
 | `leadlag/selftest.py` | Checks the statistics against statsmodels and known answers |
 | `events/*.csv` | Editable lists of WASDE and OPEC dates |
-| `data/leadlag.db` | The research database (created by the build) |
+| `leadlag/refresh.py`, `leadlag/updater.py` | Daily rebuild with checks; safe download and swap of the latest database |
+| `data/leadlag.db` | The research database that ships with the code |
+| `data/snapshot_2026-11-25.db` | Frozen copy: the data behind the written report |
+| `data/live/` | The automatically downloaded latest database (not in git) |
 
 ## Data
 

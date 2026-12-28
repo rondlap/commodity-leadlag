@@ -266,14 +266,17 @@ function layout(){
   [bg,viz].forEach(c=>{c.width=VW*DPR;c.height=VH*DPR;});
   stage.style.height=VH+'px';
   total=Math.round(TOTAL*VH+VH);
-  if(FE){FE.style.height=total+'px';FE.setAttribute('height',total);}
-  document.getElementById('root').style.height=total+'px';
+  // The iframe itself is pinned with position:sticky inside a wrapper as tall as the whole story,
+  // so the browser scrolls it natively (no per-frame repositioning, which is what made it shake).
+  if(FE){const W=FE.parentElement;W.style.height=total+'px';W.style.position='relative';
+    FE.style.position='sticky';FE.style.top='0px';FE.style.height=VH+'px';FE.setAttribute('height',VH);}
+  document.getElementById('root').style.height=VH+'px';
   const narrow=VW<900;
   box=narrow?{x:VW*0.06,y:VH*0.46,w:VW*0.88,h:VH*0.42}:{x:VW*0.47,y:VH*0.15,w:VW*0.49,h:VH*0.64};
 }
 function readScroll(){
-  if(!FE)return 0;const r=FE.getBoundingClientRect();const off=clamp(-r.top,0,total-VH);
-  stage.style.transform=`translateY(${off}px)`;return off/VH;   // in viewport units
+  if(!FE)return 0;const r=FE.parentElement.getBoundingClientRect();const off=clamp(-r.top,0,total-VH);
+  return off/VH;   // in viewport units
 }
 // ------------------------------------------------------------------ background: every commodity's price history, reacting to the cursor
 function drawBg(u){

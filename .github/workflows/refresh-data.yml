@@ -1,0 +1,72 @@
+# Rebuilds the research database after every U.S. trading day and publishes it as the
+# "data-latest" release file, which the app and the Mac launcher download.
+# If any download or check fails, nothing is published and the last good database stays live.
+# Run it by hand: GitHub > Actions > Refresh data > Run workflow.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "41 22 * * 1-5"   # 22:41 UTC Mon-Fri, after the 4 pm New York close
+    - cron: "23 4 * * 2-6"    # second attempt early next morning, in case the first one failed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: commodity-leadlag
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: commodity-leadlag/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Fetch the currently published database (to compare against)
+        run: |
+          gh release download data-latest --pattern leadlag.db --output previous.db \
+            || cp data/leadlag.db previous.db
+
+      - name: Rebuild and check
+        run: python -m leadlag.refresh --out build/leadlag.db --previous previous.db
+
+      - name: Publish
+        run: |
+          LAST=$(python -c "import json;print(json.load(open('build/refresh-summary.json'))['last_date'])")
+          gh release view data-latest >/dev/null 2>&1 || \
+            gh release create data-latest --title "Latest data" --latest=false \
+              --notes "Refreshed automatically by the Refresh data workflow."
+          gh release upload data-latest build/leadlag.db build/refresh-summary.json --clobber
+          gh release edit data-latest --notes "Research database refreshed automatically. Data through ${LAST}. Built $(date -u '+%Y-%m-%d %H:%M UTC')."
+          echo "$LAST" > ../LAST_DATA_UPDATE.txt
+
+      # A small commit each run keeps the repository active; GitHub pauses scheduled jobs
+      # in repositories with no activity for 60 days.
+      - name: Record the update
+        working-directory: .
+        run: |
+          git config user.name "data-refresh-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add LAST_DATA_UPDATE.txt
+          git diff --cached --quiet || git commit -m "Data refreshed through $(cat LAST_DATA_UPDATE.txt) [skip ci]"
+          git push || echo "could not record the update (the data itself was published)"
+
+      - name: Show the log if anything failed
+        if: failure()
+        run: echo "Nothing was published. The previous database is still the live one."

@@ -53,7 +53,14 @@ def fetch_fred(series_id: str, start: str = C.START) -> pd.Series:
     """A FRED series. A CSV saved by hand in data/manual/<SERIES_ID>.csv (the file
     the FRED website's Download > CSV button gives) is used first; otherwise
     the public CSV endpoint is tried (no API key needed)."""
+    import os
     manual = C.DATA_DIR / "manual" / f"{series_id}.csv"
+    online_first = os.environ.get("LEADLAG_ONLINE_FIRST") == "1"
+    if online_first:
+        try:
+            return _fetch_fred_online(series_id, start)
+        except Exception:
+            pass                      # fall back to the hand-saved file below
     if manual.exists():
         df = pd.read_csv(manual, na_values=["."])
         df = df.iloc[:, :2]
@@ -64,6 +71,10 @@ def fetch_fred(series_id: str, start: str = C.START) -> pd.Series:
         s = s[s.index >= pd.Timestamp(start)]
         if len(s):
             return s
+    return _fetch_fred_online(series_id, start)
+
+
+def _fetch_fred_online(series_id: str, start: str = C.START) -> pd.Series:
     import requests
 
     url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}"

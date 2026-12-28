@@ -7,3 +7,8 @@ logs/
 _backup_2026-11-25/
 _to_delete/
 _backup_2026-12-28/
+data/live/
+*.download
+*.building.db
+build/
+previous.db
