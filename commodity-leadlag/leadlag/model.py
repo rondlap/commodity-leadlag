@@ -624,6 +624,8 @@ def _irf_block(point: dict, boot: dict | None, key: str, ci: float) -> dict:
         bt, bp = boot[f"{key}_total"], boot[f"{key}_pure"]
         out["total_lo"], out["total_hi"] = np.percentile(bt, [lo, hi], axis=0)
         out["pure_lo"], out["pure_hi"] = np.percentile(bp, [lo, hi], axis=0)
+        out["cum_total_lo"], out["cum_total_hi"] = np.percentile(np.cumsum(bt, -1), [lo, hi], axis=0)
+        out["cum_pure_lo"], out["cum_pure_hi"] = np.percentile(np.cumsum(bp, -1), [lo, hi], axis=0)
         bs = response_stats(bt, bp)
         d = bs["delayed_pure"]
         out["delayed_pure_lo"], out["delayed_pure_hi"] = (float(v) for v in np.percentile(d, [lo, hi]))

@@ -8,7 +8,7 @@ from . import config as C
 from . import data as D
 from . import detector as DT
 from . import model as M
-from .ui import (AQUA, BLUE, DIVERGING, GRAY, MUTED, ORANGE, RED, SEQUENTIAL, explain_btn, fmt_num, fmt_p, fmt_pct,
+from .ui import (page_title, AQUA, BLUE, DIVERGING, GRAY, MUTED, ORANGE, RED, SEQUENTIAL, explain_btn, fmt_num, fmt_p, fmt_pct,
                  show_df, show_fig, stat, style)
 
 UNIT = DT.UNIT
@@ -292,7 +292,7 @@ def section_pair(stamp):
 def section_scan(stamp):
     ms = c_table(stamp, "model_summary")
     if not len(ms):
-        st.warning("The model has not been fitted to all pairs yet. Run `python -m leadlag.build --model`, or use the rebuild panel on the Overview page.")
+        st.warning("The model has not been fitted to all pairs yet. Run `python -m leadlag.build --model`, or use the rebuild panel at the bottom of Data and cleaning.")
         return
     a, b, c_ = st.columns(3)
     freq = a.radio("Frequency", list(C.FREQ), format_func=lambda k: C.FREQ[k]["label"], horizontal=True, key="ms_f")
@@ -425,7 +425,7 @@ def section_own():
 
 
 def page_model(stamp, meta):
-    st.title("Lead-lag model")
+    page_title("Lead-lag model", "One statistical model for a pair, every pair, the whole network, or your own file.")
     st.write("A single statistical model of who moves first. It estimates how the two series depend on each other's past, turns that into "
              "the expected path after a surprise, gives a probability that a lead exists and at which lag, and tracks how the lead changed over time.")
     explain_btn("model_var", "What is the model?")

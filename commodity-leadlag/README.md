@@ -56,13 +56,13 @@ res.row()                 # one flat record
 res.irf["xy"]["pure"]     # impulse response of y to x-specific news
 ```
 
-In the app, the **Relationship map** section draws all commodities and sectors as an animated network (floating map, flow diagram, bubble grid) with size showing strength, and the **Lead-lag model** section shows the same model for one pair, all pairs, the network, or an uploaded CSV.
+In the app, the **Overview** is a scroll-driven story of the main findings (every number computed live from the database), the **Shock lab** lets you move a commodity by a chosen percentage and watch all 11 sectors respond day by day with 95% bands, and the **Relationship map** section draws all commodities and sectors as an animated network (floating map, flow diagram, bubble grid) with size showing strength, and the **Lead-lag model** section shows the same model for one pair, all pairs, the network, or an uploaded CSV.
 
 ## What is inside
 
 | Path | Purpose |
 |---|---|
-| `app.py` | The Streamlit application (nine sections) |
+| `app.py` | The Streamlit application (ten sections) |
 | `leadlag/config.py` | The research universe: tickers, hypotheses, settings |
 | `leadlag/data.py` | Download, cleaning, trading-calendar alignment, roll flags, SQLite storage |
 | `leadlag/stats.py` | Cross-correlation, Granger causality, lagged regression, rolling correlation, walk-forward forecast, multiple-testing corrections, stationarity |
@@ -78,6 +78,11 @@ In the app, the **Relationship map** section draws all commodities and sectors a
 | `leadlag/detector.py` | Command line and helpers: one pair, your own CSV, full scan, network |
 | `leadlag/model_page.py` | The app's Lead-lag model section |
 | `leadlag/map_page.py`, `leadlag/mapdata.py` | The Relationship map section and its link strengths |
+| `leadlag/story.py` | The Overview: the scroll-driven story of the findings |
+| `leadlag/shock_lab.py` | The Shock lab: scaled impulse responses of every sector to a commodity move |
+| `leadlag/panels.py`, `leadlag/viz.py` | Interactive panels (lag scrubber, heatmap lens) and their shared base |
+| `leadlag/ui.py` | The visual identity: colours, fonts, chart template, page headers |
+| `static/fonts/` | JetBrains Mono and Space Grotesk fonts (SIL Open Font License), served by Streamlit's static folder |
 | `leadlag/glossary.py` | Formula library and plain-English explanations |
 | `leadlag/selftest.py` | Checks the statistics against statsmodels and known answers |
 | `events/*.csv` | Editable lists of WASDE and OPEC dates |

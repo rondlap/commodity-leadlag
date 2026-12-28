@@ -309,6 +309,13 @@ G = {
         read="1 - exp(-F) is the share of variation explained, so F = 0.01 is about 1%. Lead strengths subtract q/n, the value an unrelated pair would reach by chance with q lags and n observations, so an unrelated pair scores zero.",
         caution="Through-time frames are re-estimated on a few years each, without controls, so they are noisier than the whole-sample numbers.",
     ),
+    "shock_lab": dict(
+        title="Shock lab: scaled impulse responses", group="The lead-lag model",
+        plain="For the chosen commodity, the lead-lag model is fitted to it and each of the 11 sector ETFs, with the sector's own lags and yesterday's market, dollar, VIX and rate moves as controls. Each fit gives the sector's response, period by period, to a surprise move in the commodity. Responses are proportional to the size of the move, so the lab scales them to the shock you choose. 'With same-day move' lets the sector make its usual same-period move alongside the commodity; 'Delayed only' keeps just the part of the commodity's move that the sector had not shared on the day, so the sector starts at zero and anything after that is a genuine delay.",
+        formula=r"\Delta y_{t+h} = \ln(1+s)\,\psi_h,\qquad \text{shown as } 100\,(e^{\Delta y}-1)\%,\qquad \psi_h = \frac{(\Psi_h\Sigma)_{y,x}}{\sigma_{xx}}",
+        read="The bands are 95% wild-bootstrap intervals (400 replications), for each period and for the running total. A delayed response is believable only if its band excludes zero.",
+        caution="A response is the model's average reaction over the whole sample. It is not a forecast for any particular day, and real moves of the size chosen often happened in unusual markets.",
+    ),
     "network": dict(
         title="Lead-lag network and net-lead score", group="The lead-lag model",
         plain="Every series is tested against every other in both directions. A series' net-lead score is the predictive strength it sends to others minus what it receives.",

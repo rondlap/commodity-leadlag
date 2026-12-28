@@ -20,14 +20,16 @@ from leadlag import synthetic as SY
 from leadlag.glossary import G
 from leadlag.model_page import page_model
 from leadlag.map_page import page_map
-from leadlag.ui import (AQUA, BLUE, CSS, DIVERGING, GRAY, INK, MUTED, ORANGE, RED, SEQUENTIAL, SERIES,
-                        chance_words, explain_body, explain_btn, fmt_num, fmt_p, fmt_pct, pill,
-                        show_df, show_fig, stat, style)
+from leadlag.shock_lab import page_shock
+from leadlag.panels import heat_lens, lag_scrubber
+from leadlag.ui import (AQUA, BLUE, COMMODITY_COLORS, CSS, DIVERGING, GRAY, INK, MUTED, ORANGE, RED, SECTOR_COLORS,
+                        SEQUENTIAL, SERIES, chance_words, explain_body, explain_btn, fmt_num, fmt_p, fmt_pct, page_title,
+                        pill, show_df, show_fig, stat, style, ticker_html)
 
-st.set_page_config(page_title="Commodity Lead-Lag Diagnostic Platform", page_icon="📈", layout="wide")
+st.set_page_config(page_title="Commodity Lead-Lag Diagnostic Platform", page_icon=str(C.ROOT / "static" / "favicon.png") if (C.ROOT / "static" / "favicon.png").exists() else None, layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
 
-PAGES = ["Overview", "Data and cleaning", "Pair explorer", "Lead-lag model", "Relationship map", "Scan and findings",
+PAGES = ["Overview", "Data and cleaning", "Pair explorer", "Lead-lag model", "Shock lab", "Relationship map", "Scan and findings",
          "Method validation", "Literature check", "Formula library"]
 
 
@@ -171,68 +173,45 @@ def setup_screen():
 # Page: Overview
 # --------------------------------------------------------------------------
 def page_overview(stamp, meta):
-    st.title("Commodity Lead-Lag Diagnostic Platform")
-    st.markdown("**Research question.** Which commodity-sector relationships are stable enough to be worth modeling, "
-                "how long are their lags, and under what market conditions do they hold?")
+    from leadlag.story import story
+    story(stamp)
+
+
+def headline_table(stamp):
     summ = load_table(stamp, "pair_summary")
-    series = load_table(stamp, "series")
-    ok = series[series["n_obs"] > 0]
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Series in the database", f"{len(ok)}")
-    c2.metric("Trading days", f"{int(meta.get('calendar_days', 0)):,}")
-    c3.metric("Data through", meta.get("last_date", "n/a"))
-    c4.metric("Pair tests stored", f"{len(summ):,}")
-    if len(summ):
-        st.subheader("Headline results")
-        st.caption("Daily data. A pair counts only if it survives false-discovery control across all pairs tested.")
-        rows = []
-        for tgt, tl in C.TARGETS.items():
-            d = summ[(summ["freq"] == "D") & (summ["target"] == tgt)]
-            rows.append({"Target": tl, "Pairs tested": len(d),
-                         "Significant at 5% before correction": int((d["gc_p_robust"] < 0.05).sum()),
-                         "Expected by luck alone": round(0.05 * len(d), 1),
-                         "Survive false-discovery control": int((d["gc_q"] < 0.10).sum()),
-                         "Strong (all three checks)": int((d["verdict"] == "Strong").sum())})
-        show_df(pd.DataFrame(rows), key="ov_tab")
-        colA, colB = st.columns([1, 5])
-        with colA:
-            explain_btn("verdict", "What are the checks?")
-        with colB:
-            explain_btn("fdr", "Why correct for multiple tests?")
-        d = summ[(summ["freq"] == "D") & (summ["target"] == "excess") & (summ["gc_q"] < 0.10)].sort_values("gc_q")
-        if len(d):
-            st.markdown("**Shortlist preview** (daily, sector return minus S&P 500):")
-            for r in d.head(8).itertuples():
-                direction = "falls" if r.lr_sum_beta < 0 else "rises"
-                st.markdown(f"{pill(r.verdict)} **{name_of(r.commodity)} → {sector_label(r.sector)}**: after the commodity rises, "
-                            f"the sector {direction} relative to the market; strongest at lag {int(r.lr_top_lag)} day(s), q = {fmt_p(r.gc_q)}.",
-                            unsafe_allow_html=True)
-        else:
-            st.info("No daily pair survives false-discovery control for the market-relative target. "
-                    "That is a finding too: see Scan and findings for the full picture.")
-    st.subheader("How to use the platform")
-    st.markdown(
-        "- **Data and cleaning** documents every series, every cleaning step and the stationarity tests.\n"
-        "- **Pair explorer** runs all four detection methods on any commodity-sector pair, then tests stability, market regimes and scheduled events.\n"
-        "- **Lead-lag model** fits one statistical model (a VARX system with GARCH volatility and a Kalman-filtered time-varying lead) to any pair, to every pair, to the whole network of series, or to your own CSV file.\n"
-        "- **Relationship map** draws every commodity and sector as an animated, floating network, a flow diagram and a bubble grid, with size showing strength.\n"
-        "- **Scan and findings** shows every pair at once, corrected for multiple testing, and produces the shortlist.\n"
-        "- **Method validation** checks the four methods against data with a planted, known lag.\n"
-        "- **Literature check** compares the results with Driesprong, Jacobsen and Maat (2008).\n"
-        "- **Formula library** holds every formula. Any button marked *What is this?* opens the same explanation in place.")
-    with st.expander("Rebuild the database or re-run the scan"):
-        st.caption(f"Database built {meta.get('built_at', 'n/a')}. Scan run {load_meta_results(stamp).get('run_at', 'n/a')}.")
-        a, b, c = st.columns(3)
-        sims = st.slider("Simulations per cell in the validation study", 20, 400, 100, 20)
-        if a.button("Refresh data from Yahoo Finance and FRED"):
-            if run_build(sims=sims):
-                st.rerun()
-        if b.button("Re-run the scan only"):
-            if run_build(scan_only=True, sims=sims):
-                st.rerun()
-        if c.button("Replace with simulated demo data"):
-            if run_build(demo=True, sims=sims):
-                st.rerun()
+    if not len(summ):
+        return
+    rows = []
+    for tgt, tl in C.TARGETS.items():
+        d = summ[(summ["freq"] == "D") & (summ["target"] == tgt)]
+        rows.append({"Target": tl, "Pairs tested": len(d),
+                     "Significant at 5% before correction": int((d["gc_p_robust"] < 0.05).sum()),
+                     "Expected by luck alone": round(0.05 * len(d), 1),
+                     "Survive false-discovery control": int((d["gc_q"] < 0.10).sum()),
+                     "Strong (all three checks)": int((d["verdict"] == "Strong").sum())})
+    st.markdown("**Headline results, daily data.** A pair counts only if it survives false-discovery control across all pairs tested.")
+    show_df(pd.DataFrame(rows), key="ov_tab")
+    colA, colB = st.columns([1, 5])
+    with colA:
+        explain_btn("verdict", "What are the checks?")
+    with colB:
+        explain_btn("fdr", "Why correct for multiple tests?")
+
+
+def rebuild_panel(stamp, meta):
+    st.subheader("Rebuild the database or re-run the scan")
+    st.caption(f"Database built {meta.get('built_at', 'n/a')}. Scan run {load_meta_results(stamp).get('run_at', 'n/a')}.")
+    sims = st.slider("Simulations per cell in the validation study", 20, 400, 100, 20)
+    a, b, c = st.columns(3)
+    if a.button("Refresh data from Yahoo Finance and FRED"):
+        if run_build(sims=sims):
+            st.rerun()
+    if b.button("Re-run the scan only"):
+        if run_build(scan_only=True, sims=sims):
+            st.rerun()
+    if c.button("Replace with simulated demo data"):
+        if run_build(demo=True, sims=sims):
+            st.rerun()
 
 
 def load_meta_results(stamp):
@@ -244,7 +223,7 @@ def load_meta_results(stamp):
 # Page: Data and cleaning
 # --------------------------------------------------------------------------
 def page_data(stamp, meta):
-    st.title("Data and cleaning")
+    page_title("Data and cleaning", "Where every number comes from, and what was done to it.")
     prices = load_prices(stamp)
     series = load_table(stamp, "series")
     t1, t2, t3, t4, t5 = st.tabs(["Series", "Price chart", "Cleaning log", "Stationarity", "Futures rolls"])
@@ -347,6 +326,7 @@ def page_data(stamp, meta):
                             f"correlation of {both['fut'].corr(both['spot']):.2f}. The typical gap between the two returns is "
                             f"{fmt_pct(gap[both['flag'] == 1].median(), 2)} on flagged roll days and "
                             f"{fmt_pct(gap[both['flag'] == 0].median(), 2)} on other days.")
+    rebuild_panel(stamp, meta)
 
 
 # --------------------------------------------------------------------------
@@ -368,7 +348,7 @@ def page_pair(stamp, meta):
     unit = {"D": "day", "W": "week", "M": "month"}[freq]
     x, y, ctrl = pair_series(stamp, mask, freq, target, c, s)
     both = pd.concat([x, y], axis=1).dropna()
-    st.title(f"{name_of(c)} → {sector_label(s)}")
+    page_title(f"{name_of(c)} → {sector_label(s)}")
     hyp = C.HYPOTHESES.get((c, s))
     if hyp:
         st.markdown(f"**Economic link ({hyp[0]}).** {hyp[1]}")
@@ -453,6 +433,10 @@ def page_pair(stamp, meta):
 
     # ---- 1 CCF
     with tabs[1]:
+        Ks = {"D": 10, "W": 8, "M": 6}[freq]
+        lag_scrubber(x, y, name_of(c), s, unit, COMMODITY_COLORS.get(c, BLUE), K=Ks, win={"D": 90, "W": 60, "M": 48}[freq])
+        st.caption("Drag the red dial (or use the arrow keys) to shift the sector against the commodity; drag the price chart or the strip "
+                   "below it to move through history. The correlation uses the whole sample, not only the window on screen.")
         st.caption(f"Correlation between the commodity's return k {unit}s earlier and the sector's return now.")
         colors = [ORANGE if k < 0 else (GRAY if k == 0 else BLUE) for k in ccf["lag"]]
         fig = go.Figure()
@@ -614,7 +598,7 @@ def page_pair(stamp, meta):
             fig.add_trace(go.Scatter(x=rs["end"], y=rs["sum_beta"], mode="lines", line=dict(color=BLUE, width=2), name="Total lagged effect",
                                      hovertemplate="window ending %{x|%b %Y}<br>total effect %{y:.4f}<extra></extra>"))
             fig.add_trace(go.Scatter(x=rs.loc[sig, "end"], y=rs.loc[sig, "sum_beta"], mode="markers", name="Window significant at 5%",
-                                     marker=dict(color=ORANGE, size=8, line=dict(color="white", width=2)),
+                                     marker=dict(color=ORANGE, size=8, line=dict(color="#0d1117", width=2)),
                                      hovertemplate="window ending %{x|%b %Y}<br>total effect %{y:.4f}<extra>significant</extra>"))
             fig.add_hline(y=lr["sum_beta"], line=dict(color=MUTED, width=1, dash="dash"), annotation_text="full sample",
                           annotation_font_color=MUTED)
@@ -709,12 +693,32 @@ def page_pair(stamp, meta):
 # --------------------------------------------------------------------------
 # Page: Scan and findings
 # --------------------------------------------------------------------------
+@st.cache_data(show_spinner=False)
+def c_scan_ccf(stamp, freq, target, K):
+    rd = agg_returns(stamp, True, freq)
+    out = {}
+    for c in C.COMMODITIES:
+        for s in C.SECTORS:
+            if c not in rd.columns or s not in rd.columns:
+                continue
+            y = P.target_series(rd, s, target)
+            try:
+                cc = S.cross_correlation(rd[c], y, K)
+            except Exception:
+                continue
+            if len(cc) != 2 * K + 1 or cc["corr"].isna().all():
+                continue
+            out[(c, s)] = ([round(float(v), 5) if pd.notna(v) else 0.0 for v in cc["corr"]], float(cc["band"].median()))
+    return out
+
+
 def page_scan(stamp, meta):
-    st.title("Scan and findings")
+    page_title("Scan and findings", "All 110 pairs at once, corrected for testing so many.")
     summ = load_table(stamp, "pair_summary")
     if not len(summ):
-        st.warning("The scan has not been run yet. Use the rebuild panel on the Overview page.")
+        st.warning("The scan has not been run yet. Use the rebuild panel at the bottom of Data and cleaning.")
         return
+    headline_table(stamp)
     cA, cB, cC = st.columns(3)
     freq = cA.radio("Frequency", list(C.FREQ), format_func=lambda k: C.FREQ[k]["label"], horizontal=True, key="scan_f")
     target = cB.radio("Sector return measured as", list(C.TARGETS), format_func=lambda k: C.TARGETS[k], key="scan_t")
@@ -737,17 +741,27 @@ def page_scan(stamp, meta):
     lagv = d.pivot(index="commodity", columns="sector", values="lr_top_lag").reindex(index=comms, columns=secs)
     mark = verd.replace({"Strong": "●", "Moderate": "◐", "Fragile": "○", "No evidence": ""}).fillna("")
     text = z.round(2).astype(str).where(z.notna(), "") + " " + mark
-    lim = float(np.nanmax(np.abs(z.to_numpy()))) if zmid == 0 else None
-    hm = go.Heatmap(z=z.to_numpy(), x=[f"{s}" for s in secs], y=[name_of(c) for c in comms], colorscale=scale,
-                    zmid=zmid, zmin=-lim if lim else 0, zmax=lim if lim else None, xgap=2, ygap=2,
-                    text=text.to_numpy(), texttemplate="%{text}", textfont=dict(size=11),
-                    customdata=np.dstack([verd.fillna("not tested").to_numpy(), qv.to_numpy(), lagv.to_numpy()]),
-                    hovertemplate="%{y} → %{x}<br>" + metric + ": %{z:" + fmt + "}<br>verdict: %{customdata[0]}<br>q-value: %{customdata[1]:.3f}<br>strongest lag: %{customdata[2]}<extra></extra>",
-                    colorbar=dict(thickness=12, len=0.8, title=None))
-    fig = go.Figure(hm)
-    fig.update_yaxes(autorange="reversed")
-    show_fig(style(fig, 470, legend=False), "scan_heat")
-    st.caption("Rows are commodities, columns are sector ETFs. Marks: ● strong, ◐ moderate, ○ fragile evidence that the commodity leads. "
+    lim = float(np.nanmax(np.abs(z.to_numpy()))) if zmid == 0 else float(np.nanmax(z.to_numpy()))
+    Kl = {"D": 10, "W": 8, "M": 6}[freq]
+    ccfs = c_scan_ccf(stamp, freq, target, Kl)
+    hyp = d.pivot(index="commodity", columns="sector", values="hypothesis").reindex(index=comms, columns=secs)
+    c0 = d.pivot(index="commodity", columns="sector", values="corr0").reindex(index=comms, columns=secs)
+    cells = []
+    for i, cm in enumerate(comms):
+        for j, sc in enumerate(secs):
+            zv = z.loc[cm, sc]
+            cc = ccfs.get((cm, sc))
+            cells.append(dict(i=i, j=j, z=None if pd.isna(zv) else float(zv), txt="" if pd.isna(zv) else format(float(zv), fmt),
+                              mark=verd.loc[cm, sc] if verd.loc[cm, sc] in ("Strong", "Moderate", "Fragile") else None,
+                              verdict=None if pd.isna(verd.loc[cm, sc]) else str(verd.loc[cm, sc]),
+                              q=None if pd.isna(qv.loc[cm, sc]) else float(qv.loc[cm, sc]),
+                              lag=None if pd.isna(lagv.loc[cm, sc]) else int(lagv.loc[cm, sc]),
+                              corr0=None if pd.isna(c0.loc[cm, sc]) else float(c0.loc[cm, sc]),
+                              hyp=str(hyp.loc[cm, sc]).replace("none", "not hypothesised") if not pd.isna(hyp.loc[cm, sc]) else "",
+                              ccf=cc[0] if cc else None, band=cc[1] if cc else 0.03))
+    heat_lens([dict(label=(lambda n_: n_[0].upper() + n_[1:])(name_of(cm).replace(" crude oil", "").replace("RBOB ", "")), color=COMMODITY_COLORS.get(cm, INK)) for cm in comms],
+              secs, cells, metric, scale, None if zmid is None else 0, lim, unit, Kl, [COMMODITY_COLORS.get(cm, INK) for cm in comms])
+    st.caption("Rows are commodities, columns are sector ETFs. Marks: ● strong, ○ moderate or fragile evidence that the commodity leads. "
                "Empty cells have too little overlapping history.")
     n = len(d)
     raw5 = int((d["gc_p_robust"] < 0.05).sum())
@@ -809,7 +823,7 @@ def c_experiment(stamp, c, s, lag, strength, seed):
 
 
 def page_validation(stamp, meta):
-    st.title("Method validation on data with a known answer")
+    page_title("Method validation", "Plant a lag of known length, then see which method finds it.")
     st.write("Before trusting a method on real markets, test it where the truth is known. A lead-lag relationship of a chosen "
              "length and strength is planted in otherwise unrelated real return series, and each method is asked to find it.")
     explain_btn("synthetic", "How is the artificial data made?")
@@ -918,7 +932,7 @@ def c_driesprong(stamp, oil, start, end):
 
 
 def page_literature(stamp, meta):
-    st.title("Literature check: Driesprong, Jacobsen and Maat (2008)")
+    page_title("Literature check", "Driesprong, Jacobsen and Maat (2008), re-tested on U.S. sectors.")
     explain_body("driesprong")
     ret = load_returns(stamp, False)
     opts = [o for o in ("WTI_SPOT", "WTI", "BRENT") if o in ret.columns and ret[o].notna().sum() > 500]
@@ -958,8 +972,7 @@ def page_literature(stamp, meta):
 # Page: Formula library
 # --------------------------------------------------------------------------
 def page_library(stamp, meta):
-    st.title("Formula library")
-    st.caption("Every statistic on the platform: what it is, its formula, and how to read it.")
+    page_title("Formula library", "Every statistic on the platform, with its formula and how to read it.")
     q = st.text_input("Search", "", placeholder="for example: Granger, roll, R-squared")
     groups = {}
     for k, e in G.items():
@@ -985,23 +998,41 @@ def page_library(stamp, meta):
 # --------------------------------------------------------------------------
 # Router
 # --------------------------------------------------------------------------
+def show_ticker(stamp, meta):
+    try:
+        ret = load_returns(stamp, False)
+        last = ret.index[-1]
+        rows = [(cid, COMMODITY_COLORS.get(cid, INK), float(ret[cid].iloc[-1]) if cid in ret else None) for cid in C.COMMODITIES]
+        rows += [(sid, SECTOR_COLORS.get(sid, INK), float(ret[sid].iloc[-1]) if sid in ret else None) for sid in C.SECTORS]
+        if "SPX" in ret:
+            rows.append(("S&P 500", INK, float(ret["SPX"].iloc[-1])))
+        st.markdown(ticker_html(rows, f"{last:%d %b %Y}".upper()), unsafe_allow_html=True)
+    except Exception:
+        pass
+
+
 def main():
     if not D.has_table("returns", C.DB_PATH):
         setup_screen()
     stamp = db_stamp()
     meta = D.load_meta(C.DB_PATH)
-    st.sidebar.markdown("## Lead-Lag Platform")
-    page = st.sidebar.radio("Section", PAGES, label_visibility="collapsed", key="nav")
+    st.session_state["_pages"] = PAGES
+    nav_box = st.sidebar.container(key="navbox")
+    nav_box.markdown(f'<div class="brand">Commodity<br>Lead-Lag</div><div class="brand-sub"><i></i>Data through {meta.get("last_date", "n/a")}</div>',
+                     unsafe_allow_html=True)
+    page = nav_box.radio("Section", PAGES, label_visibility="collapsed", key="nav")
+    if page != "Overview":
+        show_ticker(stamp, meta)
     if meta.get("demo") == "1":
         st.markdown('<div class="banner"><b>Demo data.</b> This database holds simulated prices with a few planted relationships, '
-                    'not real markets. Use "Refresh data" on the Overview page to download real prices.</div>', unsafe_allow_html=True)
+                    'not real markets. Use "Refresh data" at the bottom of Data and cleaning to download real prices.</div>', unsafe_allow_html=True)
     if not D.has_table("pair_summary", C.DB_PATH) and page not in ("Overview",):
-        st.info("The pair scan has not been run yet, so some panels are empty. Run it from the Overview page.")
-    {"Overview": page_overview, "Data and cleaning": page_data, "Pair explorer": page_pair, "Lead-lag model": page_model, "Relationship map": page_map,
+        st.info("The pair scan has not been run yet, so some panels are empty. Run it from the bottom of Data and cleaning.")
+    {"Overview": page_overview, "Data and cleaning": page_data, "Pair explorer": page_pair, "Lead-lag model": page_model, "Shock lab": page_shock, "Relationship map": page_map,
      "Scan and findings": page_scan, "Method validation": page_validation,
      "Literature check": page_literature, "Formula library": page_library}[page](stamp, meta)
     st.sidebar.markdown("---")
-    st.sidebar.caption(f"Data through {meta.get('last_date', 'n/a')}. Research tool for an independent study project; not investment advice.")
+    st.sidebar.caption("Research tool for an independent study project; not investment advice.")
 
 
 main()

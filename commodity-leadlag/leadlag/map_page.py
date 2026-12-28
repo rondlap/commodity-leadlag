@@ -18,15 +18,9 @@ import streamlit.components.v1 as components
 from . import config as C
 from . import data as D
 from . import mapdata as MD
-from .ui import MUTED, explain_btn, fmt_p, show_df, show_fig, style
+from .ui import COMMODITY_COLORS, MUTED, SECTOR_INK, explain_btn, fmt_p, page_title, show_df, show_fig, style
 
-# One colour per commodity, shaded by group (energy warm, metals blue, agriculture green)
-COMMODITY_COLORS = {
-    "WTI": "#e4572e", "BRENT": "#f08a4b", "NATGAS": "#c0392b", "GASOLINE": "#f2b134",
-    "COPPER": "#2a78d6", "GOLD": "#d4a017", "SILVER": "#8aa4c8",
-    "CORN": "#1baf7a", "WHEAT": "#9bc53d", "SOYBEANS": "#0e7c5a",
-}
-SECTOR_COLOR = "#7b61c4"
+SECTOR_COLOR = SECTOR_INK
 UNITS = {"D": "day", "W": "week", "M": "month"}
 
 
@@ -93,26 +87,31 @@ MAP_HTML = r"""
   <svg id="map"></svg>
   <div id="tip"></div>
   <div id="legend"></div>
+  <div id="hint">hover a market &middot; drag to pin</div>
 </div>
 <style>
-  :root { --ink:#0b0b0b; --muted:#52514e; --grid:#e7e6e1; --bg:#fcfcfb; --card:#ffffff; }
-  html, body { margin:0; background:transparent; font-family: Inter, system-ui, -apple-system, sans-serif; color:var(--ink); }
-  #wrap { position:relative; width:100%; height:__H__px; background:radial-gradient(ellipse at 50% 45%, #ffffff 0%, #f6f5f1 70%, #efeee9 100%);
-          border:1px solid var(--grid); border-radius:14px; overflow:hidden; }
+  @font-face{font-family:'JetBrains Mono';src:url('/app/static/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');font-weight:400}
+  @font-face{font-family:'JetBrains Mono';src:url('/app/static/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');font-weight:500}
+  :root { --ink:#e6edf3; --muted:#8b949e; --grid:#30363d; --paper:#0d1117; --card:#161b22; --accent:#ffb000; }
+  html, body { margin:0; background:transparent; font-family:'JetBrains Mono', system-ui, sans-serif; color:var(--ink); }
+  #wrap { position:relative; width:100%; height:__H__px; background-color:#010409;
+          background-image:radial-gradient(rgba(230,237,243,.07) 1px, transparent 1px); background-size:24px 24px;
+          border:1px solid var(--grid); border-radius:4px; overflow:hidden; }
   #bar { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:10px 14px; z-index:2; pointer-events:none; }
-  #title { font-size:13px; color:var(--muted); pointer-events:auto; }
-  #ctl { display:flex; align-items:center; gap:8px; pointer-events:auto; background:rgba(255,255,255,.85); border:1px solid var(--grid); border-radius:999px; padding:4px 10px; }
+  #title { font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); pointer-events:auto; }
+  #ctl { display:flex; align-items:center; gap:8px; pointer-events:auto; background:var(--card); border:1px solid var(--grid); border-radius:2px; padding:4px 10px; }
   #ctl.hidden { display:none; }
-  #play { border:none; background:#2a78d6; color:#fff; width:26px; height:26px; border-radius:50%; cursor:pointer; font-size:11px; }
-  #slider { width:220px; accent-color:#2a78d6; }
-  #frame { font-variant-numeric: tabular-nums; font-size:13px; font-weight:600; min-width:92px; }
+  #play { border:1px solid var(--accent); background:var(--accent); color:#0d1117; width:26px; height:24px; border-radius:2px; cursor:pointer; font-size:10px; }
+  #slider { width:220px; accent-color:var(--accent); }
+  #frame { font-family:'JetBrains Mono', monospace; font-size:12px; font-weight:500; min-width:92px; }
   svg { width:100%; height:100%; display:block; cursor:grab; }
-  .lbl { font-size:11.5px; font-weight:600; fill:var(--ink); pointer-events:none; paint-order:stroke; stroke:rgba(255,255,255,.9); stroke-width:3px; }
-  #tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--grid); border-radius:8px; padding:8px 10px; font-size:12px;
-         box-shadow:0 4px 14px rgba(0,0,0,.08); opacity:0; transition:opacity .12s; max-width:260px; z-index:3; }
-  #tip b { font-size:12.5px; }
-  #legend { position:absolute; bottom:10px; left:14px; font-size:11.5px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; pointer-events:none; }
-  #legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+  .lbl { font-family:'JetBrains Mono', monospace; font-size:11px; font-weight:500; fill:var(--ink); pointer-events:none; paint-order:stroke; stroke:rgba(13,17,23,.95); stroke-width:3.5px; }
+  #tip { position:absolute; pointer-events:none; background:var(--card); border:1px solid var(--grid); border-left:3px solid var(--accent); border-radius:2px; padding:8px 11px; font-size:12px;
+         font-family:'JetBrains Mono', monospace; box-shadow:0 6px 18px rgba(0,0,0,.5); opacity:0; transition:opacity .12s; max-width:270px; z-index:3; line-height:1.5; }
+  #tip b { font-family:'JetBrains Mono', sans-serif; font-size:12.5px; font-weight:500; }
+  #legend { position:absolute; bottom:10px; left:14px; font-family:'JetBrains Mono', monospace; font-size:10.5px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; pointer-events:none; }
+  #legend i { display:inline-block; width:9px; height:9px; margin-right:5px; vertical-align:-1px; }
+  #hint { position:absolute; right:14px; bottom:10px; font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); pointer-events:none; }
 </style>
 <script>
 (function(){
@@ -125,7 +124,7 @@ let W = wrap.clientWidth, H = wrap.clientHeight;
 const directed = DATA.directed;
 
 // legend
-const groups = [['Energy','#e4572e'],['Metals','#2a78d6'],['Agriculture','#1baf7a'],['Sector ETF','#7b61c4']];
+const groups = [['Crude','#39c5cf'],['Gas','#4ea8ff'],['Copper','#f0883e'],['Gold','#e3b341'],['Grains','#56d364'],['Sector ETF','#9aa4b1']];
 document.getElementById('legend').innerHTML = groups.map(g => `<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join('') +
   `<span>Bubble size: total link strength · line width: link strength${directed ? ' · dots travel from leader to follower' : ''}</span>`;
 
@@ -151,9 +150,9 @@ nodes.forEach(n => {
   const halo = document.createElementNS(NS, 'circle');
   halo.setAttribute('fill', n.color); halo.setAttribute('opacity', 0.14);
   const c = document.createElementNS(NS, 'circle');
-  c.setAttribute('fill', n.color); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', 2);
+  c.setAttribute('fill', n.color); c.setAttribute('stroke', '#0d1117'); c.setAttribute('stroke-width', 2);
   c.setAttribute('opacity', 0.92); c.style.cursor = 'pointer';
-  if (n.kind === 'sector') { c.setAttribute('fill-opacity', 0.85); }
+  if (n.kind === 'sector') { c.setAttribute('fill-opacity', 0.9); c.setAttribute('rx', 3); }
   const t = document.createElementNS(NS, 'text');
   t.setAttribute('class', 'lbl'); t.setAttribute('text-anchor', 'middle'); t.textContent = n.label;
   g.append(halo, c, t); gNodes.append(g);
@@ -164,7 +163,9 @@ nodes.forEach(n => {
   c.addEventListener('pointerdown', e => { drag = n; n.fixed = true; svg.setPointerCapture(e.pointerId); e.stopPropagation(); });
   c.addEventListener('dblclick', () => { n.fixed = false; });
 });
-let drag = null, hover = null;
+let drag = null, hover = null, mx = -999, my = -999;
+svg.addEventListener('mousemove', e => { const b = svg.getBoundingClientRect(); mx = e.clientX - b.left; my = e.clientY - b.top; });
+svg.addEventListener('mouseleave', () => { mx = my = -999; });
 svg.addEventListener('pointermove', e => { if (!drag) return; const b = svg.getBoundingClientRect(); drag.x = e.clientX - b.left; drag.y = e.clientY - b.top; drag.vx = drag.vy = 0; });
 svg.addEventListener('pointerup', () => { drag = null; });
 
@@ -213,14 +214,14 @@ function showTip(n, e) {
   const out = f.links.filter(l => l.s === n.id && l.w > 0).sort((a, b) => b.w - a.w);
   const inn = f.links.filter(l => l.t === n.id && l.w > 0).sort((a, b) => b.w - a.w);
   const name = id => byId[id].label;
-  const top = (arr, other) => arr.slice(0, 4).map(l => `${name(l[other])} <span style="color:#52514e">${l.w.toFixed(4)}</span>`).join('<br>');
-  let html = `<b>${n.full}</b><br><span style="color:#52514e">total strength ${(f.tot[n.id] || 0).toFixed(4)}</span>`;
+  const top = (arr, other) => arr.slice(0, 4).map(l => `${name(l[other])} <span style="color:#8b949e">${l.w.toFixed(4)}</span>`).join('<br>');
+  let html = `<b>${n.full}</b><br><span style="color:#8b949e">total strength ${(f.tot[n.id] || 0).toFixed(4)}</span>`;
   if (directed) {
     if (out.length) html += `<br><br><b>Leads</b><br>${top(out, 't')}`;
     if (inn.length) html += `<br><br><b>Follows</b><br>${top(inn, 's')}`;
   } else {
     const all = out.map(l => ({ o: l.t, w: l.w })).concat(inn.map(l => ({ o: l.s, w: l.w }))).sort((a, b) => b.w - a.w);
-    if (all.length) html += '<br><br><b>Strongest links</b><br>' + all.slice(0, 5).map(a => `${name(a.o)} <span style="color:#52514e">${a.w.toFixed(4)}</span>`).join('<br>');
+    if (all.length) html += '<br><br><b>Strongest links</b><br>' + all.slice(0, 5).map(a => `${name(a.o)} <span style="color:#8b949e">${a.w.toFixed(4)}</span>`).join('<br>');
   }
   tip.innerHTML = html;
   const b = wrap.getBoundingClientRect();
@@ -262,22 +263,26 @@ function step() {
     const a = byId[o.data.s], b = byId[o.data.t];
     o.line.setAttribute('x1', a.x); o.line.setAttribute('y1', a.y); o.line.setAttribute('x2', b.x); o.line.setAttribute('y2', b.y);
     const on = !focus || o.data.s === focus || o.data.t === focus;
-    o.line.setAttribute('stroke-width', (0.6 + 13 * o.w).toFixed(2));
-    o.line.setAttribute('opacity', o.w < 0.01 ? 0 : (on ? (0.22 + 0.5 * o.w) : 0.05).toFixed(3));
+    const hot = focus && on && o.w >= 0.01;
+    o.line.setAttribute('stroke-width', ((0.6 + 13 * o.w) * (hot ? 1.25 : 1)).toFixed(2));
+    o.line.setAttribute('opacity', o.w < 0.01 ? 0 : (hot ? 0.78 : on ? (0.22 + 0.5 * o.w) : 0.05).toFixed(3));
+    if (hot && directed) { o.line.setAttribute('stroke-dasharray', '10 7'); o.line.setAttribute('stroke-dashoffset', (-t * 60).toFixed(1)); }
+    else { o.line.removeAttribute('stroke-dasharray'); }
     syncDots(o);
     o.dots.forEach(d => {
-      d.p = (d.p + 0.004 + 0.004 * o.w) % 1;
+      d.p = (d.p + (focus && on ? 0.012 : 0.004) + 0.004 * o.w) % 1;
       d.el.setAttribute('cx', a.x + (b.x - a.x) * d.p); d.el.setAttribute('cy', a.y + (b.y - a.y) * d.p);
       d.el.setAttribute('r', (1.6 + 2.2 * o.w).toFixed(2)); d.el.setAttribute('opacity', on ? 0.85 : 0.08);
     });
   });
   nodes.forEach(n => {
     const on = !focus || n.id === focus || frames[fi].links.some(l => l.show && l.w > 0 && ((l.s === focus && l.t === n.id) || (l.t === focus && l.s === n.id)));
-    n.el.c.setAttribute('cx', n.x); n.el.c.setAttribute('cy', n.y); n.el.c.setAttribute('r', n.r.toFixed(2));
-    n.el.halo.setAttribute('cx', n.x); n.el.halo.setAttribute('cy', n.y); n.el.halo.setAttribute('r', (n.r * (1.35 + 0.08 * Math.sin(t * 2 + n.ph))).toFixed(2));
+    const near = Math.max(0, 1 - Math.hypot(n.x - mx, n.y - my) / 140);
+    n.el.c.setAttribute('cx', n.x); n.el.c.setAttribute('cy', n.y); n.el.c.setAttribute('r', (n.r * (1 + 0.18 * near)).toFixed(2));
+    n.el.halo.setAttribute('cx', n.x); n.el.halo.setAttribute('cy', n.y); n.el.halo.setAttribute('r', (n.r * (1.35 + 0.08 * Math.sin(t * 2 + n.ph) + 0.35 * near)).toFixed(2));
     n.el.t.setAttribute('x', n.x); n.el.t.setAttribute('y', n.y + n.r + 13);
     n.el.g.setAttribute('opacity', on ? 1 : 0.18);
-    n.el.c.setAttribute('stroke', n.fixed ? '#0b0b0b' : '#fff');
+    n.el.c.setAttribute('stroke', n.fixed ? '#ffb000' : '#0d1117');
   });
   requestAnimationFrame(step);
 }
@@ -369,7 +374,7 @@ def bubble_grid(roll: pd.DataFrame, measure: str, unit: str):
         v = d[measure].clip(upper=vmax).to_numpy()
         return go.Scatter(x=d["sector"].map(xmap), y=d["commodity"].map(ymap), mode="markers",
                           marker=dict(size=4 + 46 * np.sqrt(v / vmax), color=[_color(c) for c in d["commodity"]], opacity=0.75,
-                                      line=dict(color="white", width=1)),
+                                      line=dict(color="#0d1117", width=1)),
                           customdata=np.column_stack([d["commodity"].map(_label), d["sector"], d[measure]]),
                           hovertemplate="%{customdata[0]} – %{customdata[1]}<br>strength %{customdata[2]:.4f}<extra></extra>")
 
@@ -397,7 +402,7 @@ def bubble_grid(roll: pd.DataFrame, measure: str, unit: str):
 # Page
 # --------------------------------------------------------------------------
 def page_map(stamp, meta):
-    st.title("Relationship map")
+    page_title("Relationship map", "Every commodity and sector as one network. Hover a market to see which way its links run.")
     st.write("Commodities and sector ETFs drawn as one network. The bigger a bubble, the more strongly that market is tied to the others; "
              "the thicker a line, the stronger that one link. Switch between same-period co-movement and the two directions of lead.")
     explain_btn("map_strength", "How is strength measured?")
