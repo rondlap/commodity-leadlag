@@ -164,8 +164,8 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 .sc p{font-family:var(--mono);font-size:clamp(13px,1.05vw,15px);line-height:1.65;margin:0 0 14px;color:#c9d1d9;max-width:480px}
 .sc .tech{font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--muted);border:1px solid var(--rule);border-radius:4px;background:rgba(22,27,34,.85);padding:8px 10px;max-width:480px}
 .sc .num{font-family:var(--mono);font-weight:500;color:var(--accent);font-size:clamp(44px,5.4vw,84px);line-height:1;letter-spacing:-.03em;margin:6px 0 14px}
-.sc.hero{left:5.5%;width:62%;top:33%}
-.sc.hero h2{font-size:clamp(42px,6vw,92px)}
+.sc.hero{left:5.5%;width:86%;top:31%}
+.sc.hero h2{font-size:clamp(38px,4.9vw,80px)}
 #hud{position:absolute;right:3%;top:76px}
 #hudn b{color:var(--accent);font-weight:500}
 #hudbar{display:block;width:120px;height:2px;background:var(--rule);position:relative} #hudbar i{position:absolute;left:0;top:0;height:2px;background:var(--ink)}
@@ -211,7 +211,7 @@ raw5.sort((a,b)=>a.p-b.p).forEach((t,i)=>{t.fade=i/Math.max(raw5.length,1);});
 const share=D.share_same!=null?Math.round(100*D.share_same):null;
 const dri=D.dri||[], op=D.opec;
 const SC=[
- {len:1.15, cls:'hero', k:'Commodity lead-lag diagnostic platform', h:'When oil moves, how long until <em>stocks</em> notice?',
+ {len:1.15, cls:'hero', k:'Commodity lead-lag diagnostic platform', h:'Measuring the lag between commodities and <em>stocks</em>',
   p:`Ten commodity futures and eleven U.S. sector ETFs, every trading day from ${D.first} to ${D.last}. The question: which commodity moves show up in stock sectors <b>later</b>, how much later, and when does that hold?`,
   t:'Research question: which commodity-sector relationships are stable enough to model, how long are their lags, and under what market conditions do they hold?'},
  {len:1.25, k:'The obvious pair', h:'Oil and energy stocks move together.',
